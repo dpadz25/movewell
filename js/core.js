@@ -1285,6 +1285,22 @@
         () => this.startTour(), "Show me around",
         () => { this.state.toured = true; this.save(); }, "Not now", true), 900);
     },
+    templateItem(entry) {
+      const o = typeof entry === "string" ? { id: entry } : entry;
+      const ex = this.ex(o.id);
+      if (!ex) return null;
+      const item = {
+        exId: o.id,
+        sets: o.sets != null ? o.sets : (ex.dose.sets || 1),
+        reps: o.reps != null ? o.reps : (ex.dose.reps || 0),
+        hold: o.hold != null ? o.hold : (ex.dose.hold || 0),
+        timeSec: o.timeSec != null ? o.timeSec : (ex.dose.timeSec || 0),
+        perSide: o.perSide != null ? !!o.perSide : !!ex.dose.perSide
+      };
+      // only keep a version the exercise really has
+      if (o.variant && (ex.variations || []).some(v => v.name === o.variant)) item.variant = o.variant;
+      return item;
+    },
     routineFromTemplate(t) {
       const r = {
         id: this.uid(),
@@ -1292,22 +1308,10 @@
         desc: t.desc,
         onHome: true,
         archived: false,
-        warmupItems: [],
-        // template items are exercise ids, or objects like { id, sets: 1 }
-        // that override parts of the exercise's default dose
-        items: t.items.map(entry => {
-          const o = typeof entry === "string" ? { id: entry } : entry;
-          const ex = this.ex(o.id);
-          if (!ex) return null;
-          return {
-            exId: o.id,
-            sets: o.sets != null ? o.sets : (ex.dose.sets || 1),
-            reps: o.reps != null ? o.reps : (ex.dose.reps || 0),
-            hold: o.hold != null ? o.hold : (ex.dose.hold || 0),
-            timeSec: o.timeSec != null ? o.timeSec : (ex.dose.timeSec || 0),
-            perSide: o.perSide != null ? !!o.perSide : !!ex.dose.perSide
-          };
-        }).filter(Boolean)
+        // template items are exercise ids, or objects like { id, sets: 1, variant: "Version Name" }
+        // that override parts of the exercise's default dose. t.warmup uses the same format.
+        warmupItems: (t.warmup || []).map(e => this.templateItem(e)).filter(Boolean),
+        items: t.items.map(e => this.templateItem(e)).filter(Boolean)
       };
       if (t.kind) r.kind = t.kind;
       return r;

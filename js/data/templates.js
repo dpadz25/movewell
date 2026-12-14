@@ -76,7 +76,7 @@ window.TEMPLATE_GROUPS = [
   { id: "tg-foot", name: "Feet, Ankles & Balance", icon: "balance", color: "orange", blurb: "Ankles, heels, and steadiness", templates: ["tpl-ankle", "tpl-foot", "tpl-balance"] },
   { id: "tg-full", name: "Full Body at Home", icon: "arms", color: "teal", blurb: "Whole-body strength and stretching with little or no equipment", templates: ["tpl-home-full-body", "tpl-full-body-stretch"] },
   { id: "tg-gentle", name: "Gentle Full-Body Start", icon: "leaf", color: "yellow", blurb: "A kind first routine after a long break", templates: ["tpl-gentle-full"] },
-  { id: "tg-gym", name: "Gym Strength (Weights)", icon: "dumbbell", color: "purple", blurb: "Push / pull / legs and upper / lower plans", templates: ["tpl-gym-start", "tpl-push", "tpl-pull", "tpl-legs", "tpl-upper", "tpl-lower", "tpl-kettlebell", "tpl-abs"] },
+  { id: "tg-gym", name: "Gym Strength (Weights)", icon: "dumbbell", color: "purple", blurb: "A daily base, evening wind-down, rest-day cardio, plus push / pull / legs and upper / lower plans", templates: ["tpl-daily-base", "tpl-wind-down", "tpl-rest-day-cardio", "tpl-gym-start", "tpl-push", "tpl-pull", "tpl-legs", "tpl-upper", "tpl-upper-b", "tpl-lower", "tpl-lower-b", "tpl-kettlebell", "tpl-abs"] },
   { id: "tg-cardio", name: "Cardio & Conditioning", icon: "run", color: "red", blurb: "Heart and lung fitness, from a first walk to the machines", templates: ["tpl-cardio-start", "tpl-cardio"] },
   { id: "tg-yoga", name: "Yoga", icon: "sun", color: "pink", blurb: "A short flow and the full-length beginner flow", templates: ["tpl-yoga-gentle", "tpl-yoga-beginner-flow"] }
 ];
@@ -391,29 +391,181 @@ window.TEMPLATES = [
     ]
   },
   {
+    id: "tpl-daily-base", name: "Daily Base (Posture, Back and Nerves)", conditions: [],
+    desc: "About 19 minutes, every day, best in the morning. Neck, upper back, core, hips and nerve glides in one flow from lying down to standing. Keep the strength moves easy, 3 to 4 reps short of tired. No forward bending in the first hour after waking.",
+    items: [
+      { id: "deep-neck-flexor-lift", sets: 1, reps: 8, hold: 10 },
+      { id: "curl-up", sets: 1, reps: 3, hold: 8 },
+      { id: "glute-bridge", sets: 1, reps: 12, hold: 0 },
+      { id: "thoracic-extension-foam-roller", sets: 2, reps: 8 },
+      { id: "open-book", sets: 1, reps: 8, hold: 3, perSide: true },
+      { id: "side-plank-knees", sets: 2, reps: 1, timeSec: 15, perSide: true },
+      { id: "prone-press-up", sets: 1, reps: 10, hold: 2 },
+      { id: "prone-ytw", sets: 1, reps: 8, hold: 3 },
+      { id: "bird-dog", sets: 1, reps: 6, hold: 5, perSide: true },
+      { id: "push-up-plus", sets: 1, reps: 10 },
+      { id: "hip-flexor-stretch", sets: 1, reps: 1, hold: 30, perSide: true },
+      { id: "doorway-pec-stretch", sets: 2, reps: 1, hold: 30, perSide: true },
+      { id: "neck-arm-nerve-slider", sets: 1, reps: 10, perSide: true }
+    ]
+  },
+  {
+    id: "tpl-wind-down", name: "Evening Wind-Down (Self-Massage and Stretch)", conditions: [],
+    desc: "About 20 minutes before bed. A tennis or massage ball for the tight spots first, then gentle neck, back and hip stretches, and a short body scan to settle. Keep the ball on muscle, never on the spine, and off the front of the chest and throat.",
+    items: [
+      { id: "suboccipital-release", sets: 1, timeSec: 120 },
+      { id: "upper-back-ball-release", sets: 1, timeSec: 60, perSide: true },
+      { id: "forearm-ball-release", sets: 1, timeSec: 60, perSide: true },
+      { id: "ql-ball-release", sets: 1, timeSec: 60, perSide: true },
+      { id: "ball-glute-release", sets: 1, timeSec: 45, perSide: true },
+      { id: "foot-ball-roll", sets: 1, timeSec: 45, perSide: true },
+      { id: "upper-trap-stretch", sets: 1, reps: 1, hold: 30, perSide: true },
+      { id: "levator-stretch", sets: 1, reps: 1, hold: 30, perSide: true },
+      { id: "childs-pose-lat-reach", sets: 1, reps: 1, hold: 30, perSide: true },
+      { id: "ninety-ninety-stretch", sets: 1, reps: 1, hold: 45, perSide: true },
+      { id: "body-scan", sets: 1, reps: 0, timeSec: 300 }
+    ]
+  },
+  {
+    id: "tpl-rest-day-cardio", name: "Rest-Day Cardio (Easy Walk or Bike)", conditions: [], kind: "cardio",
+    desc: "30 minutes at a pace where you can talk but not sing. Walk outside, or replace it with the stationary bike on bad-weather days. Pairs with the 15-minute walks at the end of Push, Pull and Leg days for about 2 hours of cardio a week.",
+    items: [
+      { id: "brisk-outdoor-walk", sets: 1, timeSec: 1800 }
+    ]
+  },
+  {
     id: "tpl-push", name: "Push Day (Chest, Shoulders, Triceps)", conditions: ["strength-training"],
-    desc: "The classic push session. Press movements for chest and shoulders, triceps to finish, and a cardio cool-down.",
-    items: ["barbell-bench-press", "incline-dumbbell-press", "seated-dumbbell-shoulder-press", "cable-fly", "lateral-raise", "tricep-pushdown", "overhead-tricep-extension", "incline-treadmill-walk"]
+    desc: "Dumbbells and machines, kind to the wrists and the front of the shoulder. Do Push-Up Plus on fists. YTWL and shrugs balance all the pressing. Drop the flies if the front of your shoulder aches.",
+    warmup: [
+      { id: "push-up-plus", sets: 2, reps: 10 },
+      { id: "prone-ytw", sets: 2, reps: 8, variant: "Y-T-W-L" }
+    ],
+    items: [
+      { id: "incline-dumbbell-press", sets: 3, reps: 10 },
+      { id: "machine-shoulder-press", sets: 3, reps: 10, variant: "Palms-In Machine Press" },
+      { id: "pec-deck", sets: 2, reps: 12 },
+      { id: "lateral-raise", sets: 3, reps: 12 },
+      { id: "dumbbell-shrug", sets: 2, reps: 12 },
+      { id: "tricep-pushdown", sets: 2, reps: 12 },
+      { id: "overhead-tricep-extension", sets: 2, reps: 12, variant: "Rope Overhead Extension" },
+      { id: "isometric-wrist-extension", sets: 3, reps: 1, hold: 30 },
+      { id: "ecu-wrist-hold", sets: 3, reps: 1, hold: 30 },
+      { id: "incline-treadmill-walk", sets: 1, timeSec: 900 }
+    ]
   },
   {
     id: "tpl-pull", name: "Pull Day (Back & Biceps)", conditions: ["strength-training"],
-    desc: "Rows and pulldowns for a strong back, finished with curls and a cardio cool-down.",
-    items: ["lat-pulldown", "t-bar-row", "seated-cable-row", "chest-supported-db-row", "rear-delt-fly", "barbell-curl", "incline-dumbbell-curl", "incline-treadmill-walk"]
+    desc: "Lats, mid back, rear shoulders, traps, low back and biceps. Chest-supported rows spare the low back, and the machine preacher curl is easiest on the wrist and the front of the shoulder.",
+    warmup: [
+      { id: "push-up-plus", sets: 2, reps: 10 }
+    ],
+    items: [
+      { id: "lat-pulldown", sets: 3, reps: 10, variant: "Close Neutral Grip" },
+      { id: "chest-supported-db-row", sets: 3, reps: 10 },
+      { id: "straight-arm-band-pullback", sets: 2, reps: 12, variant: "Cable Straight-Arm Pulldown" },
+      { id: "rear-delt-fly", sets: 3, reps: 15, variant: "Reverse Pec Deck" },
+      { id: "dumbbell-shrug", sets: 3, reps: 12 },
+      { id: "back-extension", sets: 3, reps: 1, hold: 25 },
+      { id: "preacher-curl", sets: 2, reps: 12, variant: "Machine Preacher Curl" },
+      { id: "hammer-curl", sets: 2, reps: 12 },
+      { id: "isometric-wrist-extension", sets: 3, reps: 1, hold: 30 },
+      { id: "ecu-wrist-hold", sets: 3, reps: 1, hold: 30 },
+      { id: "incline-treadmill-walk", sets: 1, timeSec: 900 }
+    ]
   },
   {
     id: "tpl-legs", name: "Leg Day (Quads, Glutes, Hamstrings)", conditions: ["strength-training"],
-    desc: "Squat, hinge, lunge, and isolate. The full lower-body recipe plus calves and a bike cool-down.",
-    items: ["barbell-back-squat", "romanian-deadlift", "leg-press", "walking-lunge", "leg-extension", "seated-leg-curl", "standing-calf-raise-machine", "stationary-bike"]
+    desc: "Machines and dumbbells, no barbell. Back-supported squatting, a hip hinge, glutes, inner and outer thighs, calves, shins, and a carry for the side of the low back. Swap the leg extension for split squats now and then.",
+    warmup: [
+      { id: "glute-bridge", sets: 2, reps: 10, hold: 0 },
+      { id: "worlds-greatest-stretch", sets: 1, reps: 5, perSide: true }
+    ],
+    items: [
+      { id: "hack-squat", sets: 3, reps: 10 },
+      { id: "romanian-deadlift", sets: 3, reps: 10, variant: "Dumbbell RDL" },
+      { id: "leg-extension", sets: 2, reps: 12 },
+      { id: "machine-hip-thrust", sets: 3, reps: 10 },
+      { id: "seated-leg-curl", sets: 2, reps: 12 },
+      { id: "hip-abduction-machine", sets: 2, reps: 15 },
+      { id: "hip-adduction-machine", sets: 2, reps: 15 },
+      { id: "calf-raise", sets: 3, reps: 12 },
+      { id: "toe-raises", sets: 2, reps: 15 },
+      { id: "suitcase-carry", sets: 2, reps: 1, timeSec: 30, perSide: true },
+      { id: "incline-treadmill-walk", sets: 1, timeSec: 900 }
+    ]
   },
   {
-    id: "tpl-upper", name: "Upper Body Day", conditions: ["strength-training"],
-    desc: "Everything above the waist in one session, for an upper / lower split.",
-    items: ["barbell-bench-press", "lat-pulldown", "seated-dumbbell-shoulder-press", "seated-cable-row", "lateral-raise", "barbell-curl", "tricep-pushdown"]
+    id: "tpl-upper", name: "Upper Body Day A (Incline Focus)", conditions: ["strength-training"],
+    desc: "Upper body for an upper / lower split, built around the incline press. Rows outnumber presses to help rounded shoulders. Do Push-Up Plus on fists.",
+    warmup: [
+      { id: "push-up-plus", sets: 2, reps: 10 },
+      { id: "prone-ytw", sets: 2, reps: 8, variant: "Y-T-W-L" }
+    ],
+    items: [
+      { id: "incline-dumbbell-press", sets: 3, reps: 10 },
+      { id: "chest-supported-db-row", sets: 3, reps: 10 },
+      { id: "pec-deck", sets: 2, reps: 12 },
+      { id: "lat-pulldown", sets: 2, reps: 12 },
+      { id: "lateral-raise", sets: 2, reps: 12 },
+      { id: "face-pull", sets: 3, reps: 15, variant: "Cable Face Pull" },
+      { id: "hammer-curl", sets: 2, reps: 12 },
+      { id: "isometric-wrist-extension", sets: 3, reps: 1, hold: 30 },
+      { id: "ecu-wrist-hold", sets: 3, reps: 1, hold: 30 }
+    ]
   },
   {
-    id: "tpl-lower", name: "Lower Body Day", conditions: ["strength-training"],
-    desc: "Everything below the waist in one session, for an upper / lower split.",
-    items: ["barbell-back-squat", "hip-thrust", "romanian-deadlift", "bulgarian-split-squat", "leg-extension", "lying-leg-curl", "standing-calf-raise-machine"]
+    id: "tpl-upper-b", name: "Upper Body Day B (Overhead Focus)", conditions: ["strength-training"],
+    desc: "The second upper day, built around the overhead press, with mid-back and low-back work. Do Push-Up Plus on fists.",
+    warmup: [
+      { id: "push-up-plus", sets: 2, reps: 10 },
+      { id: "prone-ytw", sets: 2, reps: 8, variant: "Y-T-W-L" }
+    ],
+    items: [
+      { id: "seated-dumbbell-shoulder-press", sets: 3, reps: 10 },
+      { id: "machine-chest-press", sets: 3, reps: 10 },
+      { id: "lat-pulldown", sets: 3, reps: 12, variant: "Close Neutral Grip" },
+      { id: "single-arm-dumbbell-row", sets: 3, reps: 10, perSide: true },
+      { id: "kelso-shrug", sets: 2, reps: 12 },
+      { id: "lateral-raise", sets: 2, reps: 12 },
+      { id: "face-pull", sets: 3, reps: 15, variant: "Cable Face Pull" },
+      { id: "back-extension", sets: 3, reps: 1, hold: 25 },
+      { id: "isometric-wrist-extension", sets: 3, reps: 1, hold: 30 },
+      { id: "ecu-wrist-hold", sets: 3, reps: 1, hold: 30 }
+    ]
+  },
+  {
+    id: "tpl-lower", name: "Lower Body Day A (Squat & Hinge)", conditions: ["strength-training"],
+    desc: "Lower body for an upper / lower split. A squat, a hip hinge, step-ups, side hips, calves, and a carry for the side of the low back.",
+    warmup: [
+      { id: "glute-bridge", sets: 2, reps: 10, hold: 0 },
+      { id: "worlds-greatest-stretch", sets: 1, reps: 5, perSide: true }
+    ],
+    items: [
+      { id: "goblet-squat", sets: 3, reps: 10 },
+      { id: "romanian-deadlift", sets: 3, reps: 10, variant: "Dumbbell RDL" },
+      { id: "step-up", sets: 2, reps: 8, perSide: true },
+      { id: "hip-abduction-machine", sets: 2, reps: 15 },
+      { id: "calf-raise", sets: 2, reps: 12 },
+      { id: "suitcase-carry", sets: 2, reps: 1, timeSec: 30, perSide: true }
+    ]
+  },
+  {
+    id: "tpl-lower-b", name: "Lower Body Day B (Single Leg & Glutes)", conditions: ["strength-training"],
+    desc: "The second lower day. Anti-twist core, inner thighs, split squats, glutes, hamstrings, calves and shins.",
+    warmup: [
+      { id: "glute-bridge", sets: 2, reps: 10, hold: 0 },
+      { id: "worlds-greatest-stretch", sets: 1, reps: 5, perSide: true }
+    ],
+    items: [
+      { id: "pallof-press", sets: 2, reps: 10, perSide: true },
+      { id: "copenhagen-plank", sets: 2, reps: 1, hold: 15, perSide: true },
+      { id: "bulgarian-split-squat", sets: 3, reps: 8, perSide: true },
+      { id: "machine-hip-thrust", sets: 3, reps: 10 },
+      { id: "seated-leg-curl", sets: 3, reps: 12 },
+      { id: "hip-abduction-machine", sets: 2, reps: 15 },
+      { id: "calf-raise", sets: 2, reps: 12, perSide: true, variant: "Single-Leg Heel Raise" },
+      { id: "toe-raises", sets: 2, reps: 15 }
+    ]
   },
   {
     id: "tpl-kettlebell", name: "Kettlebell Full Body", conditions: ["strength-training", "general"],
