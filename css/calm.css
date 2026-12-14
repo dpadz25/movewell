@@ -974,6 +974,8 @@ body:has(.modal.open) .toast, body:has(.session.open) .toast, body:has(.celebrat
 .rest-overlay {
   background: #2D649A; color: #fff; justify-content: space-between; text-align: center; gap: 1rem;
   max-width: none;
+  /* at the largest text sizes the screen can be taller than the phone: let it scroll so "I am ready" stays reachable */
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
 .rest-overlay::before {
   content: ""; position: absolute; width: 26rem; height: 26rem; left: -10rem; top: -9rem; border-radius: 50%;
@@ -989,7 +991,7 @@ body:has(.modal.open) .toast, body:has(.session.open) .toast, body:has(.celebrat
 .rest-sound.off { background: transparent; opacity: 0.85; }
 .rest-sound .icn { width: 1.2rem; height: 1.2rem; }
 /* the number, the ring and the breathing circle share one box, so the number is always dead center */
-.rest-center { position: relative; width: min(17rem, 72vw); aspect-ratio: 1; display: grid; place-items: center; }
+.rest-center { position: relative; width: min(17rem, 72vw); flex: none; aspect-ratio: 1; display: grid; place-items: center; }
 .rest-center > * { grid-area: 1 / 1; }
 .rest-orb { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
 .rest-orb span { grid-area: 1 / 1; border-radius: 50%; background: rgba(255, 255, 255, 0.14); animation: rest-breathe 8s ease-in-out infinite; }
@@ -1012,6 +1014,8 @@ body:has(.modal.open) .toast, body:has(.session.open) .toast, body:has(.celebrat
   color: #fff; font-weight: 800; font-size: 0.95rem; cursor: pointer;
 }
 .rest-chip:active { transform: scale(0.97); }
+.rest-note { position: relative; margin: 0; color: #fff; font-size: 1rem; font-weight: 700; opacity: 0.9; text-align: center; }
+.rest-note:empty { display: none; }
 .rest-overlay #rest-skip { width: 100%; max-width: 520px; background: #fff; color: #234F7A; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2); }
 @media (prefers-reduced-motion: reduce) { .rest-orb span { animation: none; } .rest-ring-fg { transition: none; } }
 
@@ -1186,6 +1190,11 @@ html[data-density="roomy"] .nav-btn { font-size: 13px; }
 html[data-density="roomy"] .greeting, html[data-density="roomy"] .page-title { font-size: 1.55rem; }
 html[data-density="roomy"] .fin-title { font-size: 1.6rem; }
 html[data-density="roomy"] .rest-title { font-size: 1.25rem; }
+/* big text: smaller ring and tighter spacing so "I am ready" fits on a phone */
+html[data-density="roomy"] .rest-overlay { gap: 0.5rem; }
+html[data-density="roomy"] .rest-center { width: min(17rem, 72vw, 26vh); }
+html[data-density="roomy"] .rest-display { font-size: min(4.4rem, 9vh); }
+html[data-density="roomy"] .rest-head { align-items: flex-start; }
 html[data-density="roomy"] .modal-title { font-size: 1.05rem; }
 /* side-by-side controls stack so their words never get cut off */
 html[data-density="roomy"] .lib-toggles { grid-template-columns: minmax(0, 1fr); }

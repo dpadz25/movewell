@@ -506,14 +506,14 @@
     if (it.logged.length >= targetSets) {
       // exercise finished: rest first, then move on (last one goes straight to the finish)
       if (s.idx >= s.items.length - 1) { this.toast("Exercise complete!"); this.advance(); return; }
-      this.openRest(60, { next: this.upNextName(s.idx + 1), advance: true });
+      this.openRest(this.restLen(), { next: this.upNextName(s.idx + 1), advance: true });
     } else if (it.perSide && it.logged.length % 2 === 1) {
       // just finished the first side of a per-side exercise: no rest needed, go straight to the other side
       this.renderSessionStep();
     } else {
       // one "set" is both sides together for a per-side exercise, so this only runs after a full round
       const nextSet = it.perSide ? it.logged.length / 2 + 1 : it.logged.length + 1;
-      this.openRest(60, { next: "set " + nextSet + " of " + it.sets + " · " + this.upNextName(s.idx) });
+      this.openRest(this.restLen(), { next: "set " + nextSet + " of " + it.sets + " · " + this.upNextName(s.idx) });
     }
   };
 
@@ -529,7 +529,7 @@
       s.idx = members[members.length - 1].i;
       this.persistSession();
       if (s.idx >= s.items.length - 1) { this.advance(); return; }
-      this.openRest(60, { next: this.upNextName(s.idx + 1), advance: true });
+      this.openRest(this.restLen(), { next: this.upNextName(s.idx + 1), advance: true });
       return;
     }
     const curPos = members.findIndex(o => o.i === s.idx);
@@ -542,7 +542,7 @@
     s.idx = next.i;
     this.persistSession();
     if (wrapped) {
-      this.openRest(60, { next: this.upNextName(s.idx) });
+      this.openRest(this.restLen(), { next: this.upNextName(s.idx) });
     } else {
       this.renderSessionStep();
       this.toast("Next up: " + (next.x.variant || (this.ex(next.x.exId) || {}).name));
@@ -598,18 +598,23 @@
     const s = this._sess;
     if (it.logged.length >= targetSets) {
       if (s.idx >= s.items.length - 1) { this.toast("Exercise complete!"); this.advance(); return; }
-      this.openRest(60, { next: this.upNextName(s.idx + 1), advance: true });
+      this.openRest(this.restLen(), { next: this.upNextName(s.idx + 1), advance: true });
     } else if (it.perSide && it.logged.length % 2 === 1) {
       // just finished the first side of a per-side exercise: no rest needed, go straight to the other side
       this.renderSessionStep();
     } else {
       // one "set" is both sides together for a per-side exercise, so this only runs after a full round
       const nextSet = it.perSide ? it.logged.length / 2 + 1 : it.logged.length + 1;
-      this.openRest(60, { next: "round " + nextSet + " of " + it.sets + " · " + this.upNextName(s.idx) });
+      this.openRest(this.restLen(), { next: "round " + nextSet + " of " + it.sets + " · " + this.upNextName(s.idx) });
     }
   };
 
   // ---------- rest timer ----------
+  // the person's rest length, set in Settings or remembered from the rest screen
+  App.restLen = function () {
+    const s = Number(this.state.profile.restSec);
+    return Number.isFinite(s) && s >= 15 ? s : 60;
+  };
   // opts.next: label shown as "Up next: ..." on the rest screen
   // opts.advance: move to the next exercise when the rest ends (or is skipped)
   App.openRest = function (sec, opts) {
@@ -621,7 +626,9 @@
       nextEl.innerHTML = opts.next ? `<span>Up next</span>${this.esc(opts.next)}` : "";
       nextEl.style.display = opts.next ? "" : "none";
     }
-    let remaining = sec, total = sec;
+    let remaining = sec, total = sec, chosen = sec;
+    const noteEl = document.getElementById("rest-note");
+    noteEl.textContent = "";
     const disp = document.getElementById("rest-display");
     const ring = document.getElementById("rest-ring-fg");
     const C = 2 * Math.PI * 92;
@@ -659,6 +666,11 @@
     ov.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
       remaining = Math.max(5, remaining + Number(b.dataset.add));
       total = Math.max(total, remaining);
+      // remember the new length so the next rest starts there
+      chosen = Math.min(600, Math.max(15, chosen + Number(b.dataset.add)));
+      this.state.profile.restSec = chosen;
+      this.save();
+      noteEl.textContent = "Next rest: " + this.fmtClock(chosen);
       paint();
     });
     document.getElementById("rest-skip").onclick = () => finish(false);

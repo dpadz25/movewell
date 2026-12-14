@@ -134,7 +134,9 @@ window.EXERCISES.push(
   ],
   tips: ["Stand tall and squeeze your shoulder blades lightly."],
   caution: "Check the band and anchor first. Do not pull far behind your body.",
-  variations: []
+  variations: [
+    { name: "Cable Straight-Arm Pulldown", note: "Stand facing a high cable with a bar or rope. Keep arms straight and sweep your hands down to your thighs. Works the lats more." }
+  ]
 },
 {
   id: "wall-ball-circles", name: "Ball Circles on the Wall", region: "shoulder", type: "strengthen",

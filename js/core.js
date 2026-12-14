@@ -22,6 +22,7 @@
           sex: "", heightFt: 0, heightIn: 0, weightLb: 0,
           theme: "forest", dark: false,
           haptics: true,     // small vibration when tapping buttons
+          restSec: 60,       // rest between sets, in seconds (Settings, or remembered from the rest screen)
           suggested: []      // ready-made routine ids onboarding recommended but did not add
         },
         routines: [],
@@ -43,6 +44,9 @@
         if (!Array.isArray(this.state.customExercises)) this.state.customExercises = [];
         // older saves predate onboarding suggestions
         if (!Array.isArray(this.state.profile.suggested)) this.state.profile.suggested = [];
+        // older saves predate the rest time setting (the timer was always 1 minute)
+        const rs = Number(this.state.profile.restSec);
+        this.state.profile.restSec = Number.isFinite(rs) && rs >= 15 && rs <= 600 ? Math.round(rs) : 60;
       } catch (e) {
         this.state = this.defaultState();
       }
@@ -354,6 +358,8 @@
 
     // seven text sizes, smallest to largest, like the iPhone setting. Older saves used
     // normal / large / huge, which keep their exact sizes as Standard / Large / Larger.
+    // rest timer choices shown in Settings, in seconds
+    REST_CHOICES: [30, 60, 90, 120, 150, 180],
     TEXT_SIZES: [["xsmall", "Smallest"], ["small", "Smaller"], ["medium", "Small"], ["normal", "Standard"], ["large", "Large"], ["huge", "Larger"], ["xxlarge", "Largest"]],
     textStep(id) { const i = this.TEXT_SIZES.findIndex(t => t[0] === id); return i < 0 ? 3 : i; },
     // Safari on iPhone exposes the phone's own text size through this system font
@@ -809,6 +815,11 @@
             ${[["fitness", "Fitness"], ["rehab", "Aches and stiffness"], ["both", "Both"]].map(([id, l]) => `<button class="opt-btn ${(p.goal || "both") === id ? "on" : ""}" data-goal="${id}" aria-pressed="${(p.goal || "both") === id}">${l}</button>`).join("")}
           </div>
           <p class="set-small">Fitness hides the questions about how your body feels. The other two show them.</p>`)}
+        ${card("Rest between sets", `
+          <div class="opt-grid three" id="set-rest">
+            ${this.REST_CHOICES.map(sec => `<button class="opt-btn ${p.restSec === sec ? "on" : ""}" data-sec="${sec}" aria-pressed="${p.restSec === sec}">${this.fmtClock(sec)}</button>`).join("")}
+          </div>
+          <p class="set-small">The rest timer starts at this time. Tapping − 15 or + 30 during a workout also changes it for next time.<span id="set-rest-now">${this.REST_CHOICES.includes(p.restSec) ? "" : " Right now it is " + this.fmtClock(p.restSec) + "."}</span></p>`)}
         ${card("Look and sound", `
           <div class="field-label">Color</div>
           <div class="ob-colors" role="radiogroup" aria-label="Color">
@@ -879,6 +890,7 @@
       if (tsPhone) tsPhone.onchange = (e) => { this.state.profile.textMatchPhone = e.target.checked; this.applyAppearance(); tsLock(); saved(); this.refresh(); };
       pick(".ob-color", b => { this.state.profile.theme = b.dataset.theme; });
       pick("#set-goal .opt-btn", b => { this.state.profile.goal = b.dataset.goal; this.refresh(); });
+      pick("#set-rest .opt-btn", b => { this.state.profile.restSec = Number(b.dataset.sec); body.querySelector("#set-rest-now").textContent = ""; });
       body.querySelector("#set-dark").onchange = (e) => { this.state.profile.dark = e.target.checked; this.applyAppearance(); saved(); };
       body.querySelector("#set-sound").onchange = (e) => { this.state.profile.sound = e.target.checked; saved(); };
       body.querySelector("#set-haptics").onchange = (e) => { this.state.profile.haptics = e.target.checked; saved(); if (e.target.checked) this.haptic(); };

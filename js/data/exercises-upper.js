@@ -307,7 +307,9 @@ window.EXERCISES.push(
   ],
   tips: ["Think 'thumbs to ears' at the finish.", "Counteracts hours of sitting and reaching forward."],
   caution: "Keep the neck relaxed, do not poke the chin forward.",
-  variations: []
+  variations: [
+    { name: "Cable Face Pull", note: "Set a rope on a cable machine at face height and pull the same way. Easier to add weight." }
+  ]
 },
 {
   id: "band-row", name: "Band Row", region: "shoulder", type: "strengthen",
