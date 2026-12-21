@@ -73,7 +73,7 @@
   App.persistSession = function () {
     try { if (this._sess) localStorage.setItem(SESS_KEY, JSON.stringify(this._sess)); } catch (e) { /* storage may be full */ }
   };
-  App.clearSavedSession = function () { localStorage.removeItem(SESS_KEY); };
+  App.clearSavedSession = function () { try { localStorage.removeItem(SESS_KEY); } catch (e) { /* storage may be blocked */ } };
   App.offerSessionResume = function () {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SESS_KEY)); } catch (e) { }

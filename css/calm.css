@@ -711,6 +711,7 @@ button.pg-row { cursor: pointer; }
 .ob-hero { position: relative; width: 12rem; height: 11rem; display: flex; align-items: center; justify-content: center; }
 /* on short phones the welcome picture shrinks so the name box is not hidden by the pinned button */
 @media (max-height: 740px) { .ob-hero { height: 5rem; } .ob-sun { top: -2.3rem; } .ob-name { flex: none; } }
+@media (max-height: 600px) { .ob-hero { display: none; } }
 .ob-sun {
   position: absolute; width: 9rem; height: 9rem; left: 1.5rem; top: 0.3rem; border-radius: 50%;
   background: radial-gradient(circle, rgba(250, 196, 146, 0.75) 0%, rgba(250, 196, 146, 0) 70%);
