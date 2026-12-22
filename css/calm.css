@@ -390,8 +390,18 @@ html[data-dark="1"] .streak-chip { color: #F3C987; background: #3A2D16; }
 .sp-center { width: 100%; padding: 0.2rem 0 0; display: flex; flex-direction: column; align-items: center; }
 .sp-big { font-family: var(--font-num); font-weight: 800; font-size: 4.8rem; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: #fff; }
 .sp-panel .hold-timer { padding: 0; }
-.sp-panel .hold-timer-display { color: #fff; font-size: 4.8rem; margin: 0; }
+.sp-panel .hold-timer .hold-timer-display { color: #fff; font-size: 4.8rem; margin: 0; }
 .sp-big-label { font-weight: 700; font-size: 1rem; }
+/* progress ring around the big number. Large text and short phones keep just the number, to save room. */
+.sp-ringed { position: relative; width: 8.4rem; height: 8.4rem; margin: 0.2rem auto 0.3rem; display: flex; align-items: center; justify-content: center; }
+.sp-ringed .sp-big { font-size: 3.9rem; }
+.sp-ringed.timed { width: 9.4rem; height: 9.4rem; }
+.sp-panel .hold-timer .sp-ringed .hold-timer-display { font-size: 3.1rem; }
+.sp-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sp-ring circle { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 6; }
+.sp-ring .sp-ring-fg { stroke: #fff; stroke-dasharray: 1; transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+.counting .sp-ring-fg { transition: stroke-dashoffset 1s linear; }
+.sp-dot.fresh, .sp-done-mark { animation: fin-pop .45s cubic-bezier(.2,1.4,.4,1) both; }
 .sp-counter { width: 100%; display: grid; grid-template-columns: 3.6rem 1fr 3.6rem; align-items: center; }
 .sp-round-btn {
   width: 3.6rem; height: 3.6rem; border-radius: 50%; cursor: pointer;
@@ -709,9 +719,8 @@ button.pg-row { cursor: pointer; }
 /* welcome */
 .ob-welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.7rem; }
 .ob-hero { position: relative; width: 12rem; height: 11rem; display: flex; align-items: center; justify-content: center; }
-/* on short phones the welcome picture shrinks so the name box is not hidden by the pinned button */
-@media (max-height: 740px) { .ob-hero { height: 5rem; } .ob-sun { top: -2.3rem; } .ob-name { flex: none; } }
-@media (max-height: 600px) { .ob-hero { display: none; } }
+/* the welcome picture always shows: it has a screen to itself, so there is nothing for it to push away */
+.ob-hero { flex: none; }
 .ob-sun {
   position: absolute; width: 9rem; height: 9rem; left: 1.5rem; top: 0.3rem; border-radius: 50%;
   background: radial-gradient(circle, rgba(250, 196, 146, 0.75) 0%, rgba(250, 196, 146, 0) 70%);
@@ -732,13 +741,6 @@ button.pg-row { cursor: pointer; }
 @keyframes ob-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
 .ob-rise { animation: ob-rise .7s cubic-bezier(.2,.8,.2,1) both; }
 .ob-rise.d1 { animation-delay: .55s; } .ob-rise.d2 { animation-delay: .75s; } .ob-rise.d3 { animation-delay: .95s; }
-/* bigger text: the logo makes way so the name field shows without scrolling */
-html[data-density="roomy"] .ob-hero { height: 6rem; }
-@media (max-height: 900px) { /* generous, because iPhone notches and home bars eat into the height */
-  html[data-density="snug"] .ob-hero { height: 3.8rem; }
-  html[data-density="snug"] .ob-logo, html[data-density="snug"] .ob-ripple { width: 3.8rem; height: 3.8rem; border-radius: 1.3rem; }
-  html[data-density="roomy"] .ob-hero { display: none; }
-}
 .ob-name { display: flex; flex-direction: column; gap: 0.5rem; font-weight: 800; }
 .onboard .ob-name input { text-align: left; margin: 0; min-height: 3.6rem; border-radius: 22px; font-size: 1.15rem; padding: 0 1.1rem; }
 .ob-stag > * { animation: ob-rise .6s cubic-bezier(.2,.8,.2,1) both; }
@@ -792,15 +794,6 @@ html[data-density="roomy"] .ob-hero { height: 6rem; }
 .ob-size.on, .ob-color.on { border-color: var(--accent); background: var(--accent-dim); }
 
 /* done */
-.ob-leaves { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.ob-leaf { position: absolute; top: -2rem; color: var(--accent); opacity: 0; animation: ob-fall linear infinite; }
-.ob-leaf .icn { width: 1.4rem; height: 1.4rem; }
-.ob-leaf:nth-child(even) { color: #C9874E; }
-@keyframes ob-fall {
-  0% { transform: translate(0, -40px) rotate(0); opacity: 0; } 8% { opacity: 0.85; }
-  50% { transform: translate(26px, 45vh) rotate(150deg); } 88% { opacity: 0.85; }
-  100% { transform: translate(-16px, 100vh) rotate(300deg); opacity: 0; }
-}
 .ob-done { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.7rem; }
 .ob-done .ob-lead { margin: 0 0 0.3rem; }
 .ob-plan {
@@ -811,6 +804,25 @@ html[data-density="roomy"] .ob-hero { height: 6rem; }
 .ob-care { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.4rem; }
 .ob-plan-dot .icn { width: 1rem; height: 1rem; stroke-width: 3; }
 .ob-ideas { font-size: 0.88rem; line-height: 1.45; color: var(--muted); margin: 0.5rem 0.2rem 0; }
+/* last step: the short first session */
+.ob-first { padding: 1rem 1.1rem; margin: 0; }
+.ob-first-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem; margin-bottom: 0.9rem; }
+.ob-first h2 { font-size: 1.15rem; font-weight: 800; margin: 0; }
+.ob-first-time { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--accent-dim); color: var(--accent-strong); font-size: 0.88rem; font-weight: 800; }
+.ob-first-time .icn { width: 1rem; height: 1rem; }
+.ob-first ol, .ob-install { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
+.ob-first li { display: flex; align-items: center; gap: 0.8rem; }
+.ob-first-num { flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent-dim); color: var(--accent-strong); font-family: var(--font-num); font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.ob-step-sub { display: block; font-size: 0.9rem; font-weight: 500; line-height: 1.35; color: var(--muted); }
+.onboard .ob-first-gear { margin: 0.9rem 0 0; font-size: 0.92rem; }
+.ob-foot > .ob-look { margin-top: 0.6rem; min-height: 3rem; box-shadow: none; }
+/* large text: keep the main button on one line so the session above it stays in view */
+html[data-density="snug"] #ob-start .icn, html[data-density="roomy"] #ob-start .icn { display: none; }
+html[data-density="snug"] #ob-start, html[data-density="roomy"] #ob-start { padding: 0 0.4rem; }
+html[data-density="roomy"] #ob-start { min-height: 3rem; font-size: 0.98rem; }
+/* first screen for people who opened the link in an iPhone browser */
+.onboard .ob-install-title { margin-top: 1.6rem; }
+.ob-install .tile { flex: none; }
 /* the main button sits in its own bar: the step scrolls above it, never behind a floating button */
 .ob-foot {
   flex: none; position: sticky; bottom: 0; z-index: 3; margin: auto -1.2rem 0;
@@ -820,12 +832,10 @@ html[data-density="roomy"] .ob-hero { height: 6rem; }
 .ob-foot > .ob-next { box-shadow: 0 6px 16px var(--accent-shadow); }
 .onboard h1:focus { outline: none; }
 .ob-opt { font-style: normal; font-weight: 600; color: var(--muted); }
-.ob-glow { animation: ob-glow 3s 1.4s ease-in-out infinite; }
-@keyframes ob-glow { 0%, 100% { box-shadow: 0 6px 16px var(--accent-shadow); } 50% { box-shadow: 0 8px 22px var(--accent-shadow), 0 0 0 6px var(--accent-dim); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .onboard::before, .onboard::after, .ob-sun, .ob-ripple, .ob-logo, .ob-logo .icn, .ob-rise, .ob-stag > *, .ob-glow, .fin-ring, .onboard-inner { animation: none !important; }
-  .ob-ripple, .ob-leaves { display: none; }
+  .onboard::before, .onboard::after, .ob-sun, .ob-ripple, .ob-logo, .ob-logo .icn, .ob-rise, .ob-stag > *, .fin-ring, .onboard-inner { animation: none !important; }
+  .ob-ripple { display: none; }
 }
 
 /* ============ TOUR ============ */
@@ -1208,7 +1218,7 @@ html[data-density="roomy"] .sp-counter { grid-template-columns: 2.9rem 1fr 2.9re
 html[data-density="roomy"] .sp-panel { padding: 0.45rem 0.8rem 0.5rem; }
 html[data-density="roomy"] .sp-name.session-ex-name { font-size: 1.25rem; }
 html[data-density="roomy"] .sp-big,
-html[data-density="roomy"] .sp-panel .hold-timer-display { font-size: 2.8rem; }
+html[data-density="roomy"] .sp-panel .hold-timer .hold-timer-display { font-size: 2.8rem; }
 /* the biggest sizes drop the extras so the Done button stays on screen */
 html[data-density="roomy"] .sp-chips,
 html[data-density="roomy"] .sp-goal:not(.keep),
@@ -1417,6 +1427,21 @@ html[data-density="snug"] .sp-weight .stepper { gap: 0.1rem; }
 html[data-density="snug"] .sp-weight .stepper button { width: max(2.4rem, 48px); height: max(2.4rem, 48px); }
 html[data-density="snug"] .sp-weight input.stepper-input { width: 3.2rem; }
 @media (max-height: 700px) { .sp-dots-label + .sp-dots { display: none; } }
+/* no room for the ring: back to the plain big number */
+html[data-density="snug"] .sp-ring, html[data-density="roomy"] .sp-ring { display: none; }
+html[data-density="snug"] .sp-ringed, html[data-density="roomy"] .sp-ringed { width: auto; height: auto; margin: 0; }
+html[data-density="snug"] .sp-panel .sp-center .sp-ringed .sp-big { font-size: 4.8rem; }
+html[data-density="roomy"] .sp-panel .sp-center .sp-ringed .sp-big { font-size: 2.8rem; }
+@media (max-height: 900px) { /* the weight row needs that space on most phones */
+  .with-weight .sp-ring { display: none; }
+  .with-weight .sp-ringed { width: auto; height: auto; margin: 0; }
+  html:not([data-density="roomy"]) .with-weight .sp-center .sp-ringed .sp-big { font-size: 4.8rem; }
+}
+@media (max-height: 740px) {
+  .sp-ring { display: none; }
+  .sp-ringed, .sp-ringed.timed { width: auto; height: auto; margin: 0; }
+  html:not([data-density="roomy"]) .sp-panel .sp-center .sp-ringed .sp-big { font-size: 4.8rem; }
+}
 
 /* ============ SIDEWAYS PHONE ============ */
 /* iPhone cannot lock a web app upright, so a sideways phone gets this cover instead.
