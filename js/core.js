@@ -866,7 +866,8 @@
         <button class="btn danger big" id="set-reset">Erase everything and start over</button>
         <p class="set-foot">
           <strong>Safety note.</strong> MoveWell shares general exercises. It is not medical advice. Mild effort is normal. Stop for sharp pain, or if anything feels wrong. If available, ask your doctor or physical therapist before you begin, and always follow their guidance.<br>
-          Meditation picture by <a href="https://www.vecteezy.com" target="_blank" rel="noopener">Vecteezy.com</a>
+          Meditation picture by <a href="https://www.vecteezy.com" target="_blank" rel="noopener">Vecteezy.com</a><br>
+          3D body: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html" target="_blank" rel="noopener">BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International</a>. Changed for this app: simplified, recolored, and some muscles added by hand.
         </p>
       `);
       const body = document.getElementById("modal-body");

@@ -11,12 +11,12 @@ PT patients rarely get good tools. The apps that exist are outdated, missing exe
 ## What it does
 
 1. **Personal onboarding.** The app greets you by name and asks whether you are here for pain, fitness, or both. It then adds two starter routines and suggests a few more you can add later from Routines, then New routine. A short guided tour is offered at the end, and you can skip it.
-2. **Exercise library.** 314 exercises across 13 body areas (neck, shoulder, upper back and posture, chest, arms, elbow, wrist and hand, lower back, hip, knee, ankle and foot, core, balance and whole body). Types include stretching, strengthening, mobility, nerve glides, balance, gym lifts, cardio, yoga, qi gong, and recovery. Every exercise has plain-English steps, coaching tips, safety cautions, easier and harder variations, a suggested dose, and a one-tap video link. You can also make your own exercises.
+2. **Exercise library.** 314 exercises across 13 body areas (neck, shoulder, upper back and posture, chest, arms, elbow, wrist and hand, lower back, hip, knee, ankle and foot, core, balance and whole body). Types include stretching, strengthening, mobility, nerve glides, balance, gym lifts, cardio, yoga, qi gong, and recovery. Every exercise has plain-English steps, coaching tips, safety cautions, easier and harder variations, a suggested dose, a 3D body showing the muscles worked, and a one-tap video link. You can also make your own exercises.
 3. **Filtering.** Filter by body area, exercise type, equipment (21 kinds, from bodyweight and bands to barbells and machines), difficulty level, and free text search.
 4. **Routines.** Start from 42 ready-made plans in 12 groups (neck and posture, back and core, hips and knees, balance, gym strength, cardio, yoga, qi gong, relaxation, and more) or build your own. Adjust sets, reps, hold times, and per-side settings, add warmups, and link exercises into supersets. Replacing an exercise opens on similar moves, closest matches first.
 5. **Guided sessions.** One exercise at a time with big buttons, set logging (reps and weight), hold timers with chimes, automatic rest timers that remember your preferred length (or set it in Settings), and a "last time you did..." memory. Finishing triggers a confetti celebration.
 6. **Feel tracking.** After each session: five labeled faces (Great to Sore), a 0 to 10 pain rating for each side you have logged recently, and notes. High pain scores show clear guidance on when to stop and get help.
-7. **Find by body area.** Inside the Exercises tab, pick an area from a simple list or switch on the body map. Left and right are tracked separately, so you can log how each side feels, read about common causes, and make a routine for that exact spot.
+7. **Find by body area.** Inside the Exercises tab, pick an area from a simple list or switch on the 3D body map, which you can turn with a finger. Left and right are tracked separately, so you can log how each side feels, read about common causes, and make a routine for that exact spot.
 8. **Plan your week.** Put routines on days of the week from Home.
 9. **Progress.** Streaks, weekly session charts, feeling and pain trends over time, per-exercise progress charts, body weight history, and full session history.
 10. **Comfort settings.** Seven text sizes (or match the iPhone's own text size), two color themes, dark mode, chimes, and a light buzz when you tap buttons.
@@ -35,16 +35,22 @@ PT patients rarely get good tools. The apps that exist are outdated, missing exe
 index.html          app shell
 css/styles.css      base styling (rem-based so text-size scaling works)
 css/calm.css        the Calm Glass design layer, loaded after styles.css
+models/             the 3D body
 js/data/            exercise database, conditions, routine templates
 js/core.js          state, storage, navigation, onboarding, home, settings
 js/library.js       exercise browsing and filtering
 js/routines.js      routine creation and editing
 js/session.js       guided session mode, timers, celebration
 js/bodymap.js       body map, pain logging, relaxation guide
+js/body3d.js        3D body: muscles on each exercise, and the body map
 js/tour.js          first-run guided tour
 js/icons.js         line icons
 js/progress.js      charts and history
 ```
+
+## Credits
+
+3D body: [BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html). Changed for this app: simplified, recolored, and the lats and front belly muscles were shaped by hand. If a phone cannot show 3D, the flat body map is used instead.
 
 ## Important
 

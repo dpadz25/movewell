@@ -1434,3 +1434,24 @@ html[data-density="snug"] .sp-weight input.stepper-input { width: 3.2rem; }
   .turn-upright-title { margin: 0; font-size: 1.5rem; font-weight: 800; }
   .turn-upright-text { margin: 0; font-size: 1.05rem; }
 }
+
+/* 3D body: the muscles card on an exercise, and the body map */
+.b3-card { background: var(--surface); border-radius: 22px; margin-bottom: 0.6rem; padding: 0.9rem 1rem 1rem; box-shadow: 0 4px 14px rgba(0,0,0,0.05); }
+.b3-card h3 { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.6rem; }
+.b3-stage { position: relative; height: min(48vh, 24rem); min-height: 260px; border-radius: 18px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #FBF9F3, #ECE7DA 78%); display: grid; place-items: center; }
+html[data-dark="1"] .b3-stage { background: radial-gradient(ellipse at 50% 40%, #343A2E, #1C2018 78%); }
+/* absolute, so the drawing size can never push its own box taller (Safari) */
+.b3-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.b3-wait { margin: 0; color: var(--muted); }
+.b3-map { align-self: stretch; height: min(62vh, 32rem); min-height: 340px; background: none; margin-top: 1.4rem; }
+html[data-dark="1"] .b3-map { background: none; }
+.b3-card .seg { margin-top: 0.6rem; }
+.b3-hint { margin: 0.6rem 0 0; font-size: 0.92rem; color: var(--muted); }
+.lib-map .b3-hint { text-align: center; margin-top: 0.2rem; }
+.b3-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.b3-chips:empty { display: none; }
+.b3-chips button { min-height: 2.7rem; padding: 0.35rem 0.9rem; border-radius: 1.4rem; border: 2px solid var(--red); background: transparent; color: var(--text); font: inherit; font-weight: 700; line-height: 1.15; text-align: left; cursor: pointer; }
+.b3-chips button.on { background: #A32A18; border-color: #A32A18; color: #fff; }
+.b3-info { margin-top: 0.7rem; padding: 0.8rem 0.9rem; border-radius: 16px; background: var(--surface2); }
+.b3-info[hidden] { display: none; }
+.b3-info p { margin: 0.3rem 0 0; }
