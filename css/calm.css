@@ -526,14 +526,15 @@ html[data-dark="1"] .seg { background: rgba(255, 255, 255, 0.08); }
 .opt-grid.three > :last-child:nth-child(3n+1) { grid-column: 1 / -1; }
 .opt-grid.three > :last-child:nth-child(3n+2), .opt-grid.three > :nth-last-child(2):nth-child(3n+1) { grid-column: span 3; }
 .lib-sel {
-  display: flex; align-items: center; justify-content: space-between; gap: 0.7rem;
-  padding: 0.45rem 0.45rem 0.45rem 1rem; border-radius: 999px; background: var(--card);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem;
+  padding: 0.45rem 0.45rem 0.45rem 1rem; border-radius: 1.9rem; background: var(--card);
 }
-.lib-sel-text { min-width: 0; }
+.lib-sel-text { flex: 1000 1 5.5rem; min-width: 0; }
 .lib-sel-k { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
-.lib-sel-v { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-sel-v { font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.lib-sel-m { font-size: 0.88rem; font-weight: 700; line-height: 1.2; color: var(--muted); }
 .lib-sel-btn {
-  flex: none; min-height: 2.9rem; padding: 0 1rem; border: 0; border-radius: 999px;
+  flex: 1 0 auto; min-height: 2.9rem; padding: 0 1rem; border: 0; border-radius: 999px;
   background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 0.9rem; cursor: pointer;
 }
 .lib-sel-btn:disabled { background: var(--surface2); color: var(--muted); }
@@ -1480,3 +1481,38 @@ html[data-dark="1"] .b3-map { background: none; }
 .b3-info { margin-top: 0.7rem; padding: 0.8rem 0.9rem; border-radius: 16px; background: var(--surface2); }
 .b3-info[hidden] { display: none; }
 .b3-info p { margin: 0.3rem 0 0; }
+/* close up on one area of the body map */
+.b3-slot { position: absolute; inset: 0; display: grid; place-items: center; }
+.b3-map.close { height: min(36vh, 22rem); min-height: 230px; margin-top: 0; background: radial-gradient(ellipse at 50% 40%, #FBF9F3, #ECE7DA 78%); }
+html[data-dark="1"] .b3-map.close { background: radial-gradient(ellipse at 50% 40%, #343A2E, #1C2018 78%); }
+.b3-whole { position: absolute; top: 0.5rem; left: 0.5rem; display: flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; padding: 0 0.9rem 0 0.7rem; border: 2px solid var(--border2); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 800; cursor: pointer; }
+.b3-whole .icn { width: 1.1rem; height: 1.1rem; }
+.bm-zone .bm-half { fill: var(--part); stroke: none; pointer-events: none; }
+.bm-zone .bm-half.hurt { --part: #EBB48A; }
+html[data-dark="1"] .bm-zone .bm-half.hurt { --part: #9A5A2E; }
+.bm-zone .bm-half.sel { --part: var(--accent); }
+
+/* the exact muscle list */
+.mus-info { padding: 0.8rem 0.95rem; border-radius: 18px; background: var(--card); }
+.mus-info p { margin: 0.3rem 0 0; line-height: 1.35; }
+.mus-info .mus-fine { font-size: 0.88rem; color: var(--muted); }
+.mus-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.mus-list h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.mus-list h4 { margin: 0.4rem 0 0; font-size: 0.92rem; font-weight: 800; color: var(--muted); }
+.mus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.4rem), 1fr)); gap: 0.5rem; }
+.mus-btn { min-height: 3.1rem; padding: 0.5rem 0.85rem; border: 2px solid var(--border2); border-radius: 18px; background: var(--card); color: var(--text); font: inherit; text-align: left; line-height: 1.2; cursor: pointer; overflow-wrap: anywhere; }
+.mus-btn span { display: block; font-weight: 800; font-size: 0.95rem; }
+.mus-btn small { display: block; margin-top: 0.15rem; font-size: 0.82rem; color: var(--muted); }
+.mus-btn.on { background: #A32A18; border-color: #A32A18; color: #fff; }
+.mus-btn.on small { color: #fff; }
+.mus-btn.mus-all.on, .mus-btn[data-near].on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* what it feels like, on the pain sheet */
+.rs-exact { margin: 0 0 0.2rem; font-weight: 700; line-height: 1.25; }
+.rs-exact .anat { font-weight: 400; color: var(--muted); }
+.rs-feel { margin: 0.9rem 0; }
+.rs-feel h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.rs-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+#rs-numb { margin-top: 0.7rem; }
+#rs-numb[hidden] { display: none; }
+.pg-row-detail { font-size: 0.9rem; font-weight: 700; line-height: 1.25; }

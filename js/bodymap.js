@@ -19,7 +19,9 @@
     thigh: [["line", 110, 256, 108, 308, 30]],
     knee: [["circle", 107, 331, 15]],
     lowerleg: [["line", 107, 360, 107, 410, 24]],
-    foot: [["ellipse", 102, 436, 17, 10]]
+    foot: [["ellipse", 102, 436, 17, 10]],
+    inner: [["line", 121, 258, 118, 300, 9]],
+    tail: [["circle", 130, 236, 8]]
   };
   // tap areas, at least 40 units (about 45 px) in both directions
   const HITS = {
@@ -29,7 +31,12 @@
     knee: [86, 312, 44, 40], lowerleg: [86, 354, 44, 62], foot: [78, 418, 52, 40]
   };
   const OLD_HITS = { neck: [108, 8, 44, 70], chest: [102, 80, 56, 62] };
-  const PAIRED = ["shoulder", "upperarm", "forearm", "hand", "hip", "thigh", "knee", "lowerleg", "foot"];
+  const PAIRED = ["shoulder", "upperarm", "forearm", "hand", "hip", "thigh", "inner", "knee", "lowerleg", "foot"];
+  // parts across the middle. The key without a side ("lower-back") means the middle or both sides,
+  // which is also what notes saved before left and right were split mean.
+  const SPLIT = ["neck", "chest", "belly"];
+  // too small to tap on the flat map. They are drawn when they have a note, and picked from the lists.
+  const NO_TAP = ["inner", "tail"];
   // what each part means: [exercise region, name, muscles], front and back
   const PARTS = {
     front: {
@@ -43,6 +50,7 @@
       hand: ["wrist", "Wrist and hand", "Finger flexors and extensors, thumb muscles"],
       hip: ["hip", "Hip", "Hip flexors (iliopsoas), adductors"],
       thigh: ["knee", "Front of thigh", "Quadriceps"],
+      inner: ["hip", "Inner thigh", "Adductors, gracilis"],
       knee: ["knee", "Knee", "Quadriceps and patellar tendons, joint stabilizers"],
       lowerleg: ["ankle-foot", "Shin", "Tibialis anterior"],
       foot: ["ankle-foot", "Ankle and foot", "Ankle stabilizers, foot arch muscles"]
@@ -56,6 +64,7 @@
       forearm: ["elbow", "Elbow and forearm", "Triceps tendon, wrist extensor tendons"],
       hand: ["wrist", "Wrist and hand", "Wrist and finger extensors"],
       hip: ["hip", "Hip and glute", "Gluteus maximus and medius, piriformis"],
+      tail: ["hip", "Tailbone", ""],
       thigh: ["hip", "Back of thigh", "Hamstrings"],
       knee: ["knee", "Back of knee", "Hamstring tendons, calf attachment"],
       lowerleg: ["ankle-foot", "Calf", "Gastrocnemius, soleus"],
@@ -64,8 +73,8 @@
   };
   // the key saved with a pain note. Kept close to the old keys ("knee-right", "lower-back")
   // so notes logged before the redesign still light up the right part.
-  const ZONE_BASE = { front: { thigh: "thigh", lowerleg: "shin", upperarm: "arms", forearm: "elbow", hand: "wrist", foot: "ankle-foot" },
-    back: { thigh: "hamstring", lowerleg: "calf", upperarm: "arms", forearm: "elbow", hand: "wrist", foot: "ankle-foot", hip: "hip" } };
+  const ZONE_BASE = { front: { thigh: "thigh", inner: "inner-thigh", lowerleg: "shin", upperarm: "arms", forearm: "elbow", hand: "wrist", foot: "ankle-foot" },
+    back: { thigh: "hamstring", lowerleg: "calf", upperarm: "arms", forearm: "elbow", hand: "wrist", foot: "ankle-foot", hip: "hip", tail: "tailbone" } };
 
   const mirror = (sh) => {
     const [k, ...v] = sh;
@@ -73,7 +82,46 @@
     if (k === "line") return [k, VB_W - v[0], v[1], VB_W - v[2], v[3], v[4]];
     return [k, VB_W - v[0] - v[2], ...v.slice(1)];
   };
-  // every tappable part of one view: key, shapes, hit box, region, label, muscles, zone key
+  // the exact muscles offered in each spot: [near the surface, deeper down]. Names: js/data/muscles.js
+  const HIP = [["glute_max", "tfl"], ["glute_med", "glute_min", "piriformis", "hip_rot", "hip_flex"]];
+  const SHOULDER = [["delt_front", "delt_side", "delt_rear"], ["supraspin", "infraspin", "subscap", "teres"]];
+  const NECK = [["scm", "trap_up"], ["scalenes", "lev_scap", "neck_back", "subocc", "neck_front"]];
+  const SPOTS = {
+    front: { neck: NECK, chest: [["chest", "serratus"], ["chest_deep"]], belly: [["abs", "obliques"], ["hip_flex"]], shoulder: SHOULDER,
+      upperarm: [["biceps", "triceps"], ["brachialis"]], forearm: [["forearm_flex", "forearm_ext"], []], hip: HIP,
+      thigh: [["quads", "sartorius", "itb"], []], inner: [["adductors", "gracilis"], []], lowerleg: [["shin", "fibularis"], []] },
+    back: { neck: NECK, chest: [["trap_mid", "trap_low", "lats"], ["rhomboids", "erectors"]], belly: [["lats", "obliques"], ["ql", "erectors"]], shoulder: SHOULDER,
+      upperarm: [["triceps", "biceps"], ["brachialis"]], forearm: [["forearm_ext", "forearm_flex"], []], hip: HIP,
+      thigh: [["hams"], []], knee: [[], ["popliteus"]], lowerleg: [["calf", "fibularis"], ["soleus", "tib_post"]] }
+  };
+  // spots next door that are easy to miss with a finger
+  const NEAR = { "front:thigh": ["front", "inner"], "front:hip": ["front", "inner"], "back:hip": ["back", "tail"] };
+
+  // one place on the body, ready to log or show. side is "left", "right" or "" (the middle, or both sides)
+  App.bmSpot = function (view, base, side) {
+    const meta = PARTS[view][base], zone = ZONE_BASE[view][base] || meta[0];
+    const low = meta[1].charAt(0).toLowerCase() + meta[1].slice(1);
+    return { view, base, side: side || "", region: meta[0], muscles: meta[2], zone: zone + (side ? "-" + side : ""),
+      label: side ? (side === "right" ? "Right " : "Left ") + low : PAIRED.includes(base) ? meta[1] + ", both sides" : meta[1] };
+  };
+  App.bmHasSides = base => PAIRED.includes(base) || SPLIT.includes(base);
+  App.bmIsSplit = base => SPLIT.includes(base);
+  App.bmSpotMuscles = z => (SPOTS[z.view] || {})[z.base] || [[], []];
+  App.bmNear = z => NEAR[z.view + ":" + z.base];
+  // every spot that belongs to an exercise region, for people who pick from the written list
+  App.bmRegionSpots = region => ["front", "back"].flatMap(v => Object.keys(PARTS[v]).filter(b => PARTS[v][b][0] === region).map(b => [v, b]));
+  App.bmNoSide = zone => String(zone || "").replace(/-(left|right)$/, "");
+
+  // what a pain note can say it feels like. The ids are saved, so never change them.
+  const FEELS = [["achy", "Achy"], ["tight", "Tight"], ["stiff", "Stiff"], ["sharp", "Sharp"], ["burning", "Burning"], ["tingling", "Tingling or numb"]];
+  // the extra detail on a note, such as "Deep side of low back, achy". Older notes have none.
+  App.noteDetail = function (b) {
+    const m = window.BODY_MUSCLES[b.muscle], feel = Array.isArray(b.feel) ? b.feel : [];
+    const text = [m && m[0]].concat(FEELS.filter(f => feel.includes(f[0])).map(f => f[1].toLowerCase())).filter(Boolean).join(", ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+
+  // every part of one view: key, shapes, hit box, region, label, muscles, zone key
   App.bmParts = function (view) {
     view = view === "back" ? "back" : "front";
     const front = view === "front";
@@ -82,22 +130,27 @@
     const headOn = front && window.EXERCISES.some(e => e.region === "jaw");
     Object.keys(SHAPES).forEach(base => {
       const meta = PARTS[view][base];
-      if (base === "head" && !headOn) return;
+      if (!meta || (base === "head" && !headOn)) return;
       const sides = PAIRED.includes(base) ? ["a", "b"] : [null];
       sides.forEach(s => {
         const shapes = s === "b" ? SHAPES[base].map(mirror) : SHAPES[base];
         // with no head zone, the neck and chest keep their old tap areas
         const h = headOn || !OLD_HITS[base] ? HITS[base] : OLD_HITS[base];
-        const hit = s === "b" ? [VB_W - h[0] - h[2], h[1], h[2], h[3]] : h;
+        const hit = !h ? null : s === "b" ? [VB_W - h[0] - h[2], h[1], h[2], h[3]] : h;
         // facing view: the left of the screen is the person's right. From behind, their left.
         const side = s ? ((s === "a") === front ? "right" : "left") : null;
-        const zBase = (ZONE_BASE[view][base]) || meta[0];
-        const zone = side ? zBase + "-" + side : (meta[0]);
-        const label = side ? (side === "right" ? "Right " : "Left ") + meta[1].charAt(0).toLowerCase() + meta[1].slice(1) : meta[1];
-        out.push({ key: base + (s ? "_" + s : ""), base, shapes, hit, region: meta[0], label, muscles: meta[2], zone, side });
+        const spot = App.bmSpot(view, base, side);
+        out.push(Object.assign(spot, { key: base + (s ? "_" + s : ""), shapes, hit, side, noTap: NO_TAP.includes(base) }));
       });
     });
     return out;
+  };
+  // the screen-left ("a") or screen-right ("b") half of a part that crosses the middle
+  const halfSvg = (sh, s, style, cls) => {
+    const mid = VB_W / 2, k = s === "a" ? -1 : 1;
+    const [w, y, h, r] = sh[0] === "rect" ? [sh[3] / 2, sh[2], sh[4], sh[5]] : [sh[5] / 2, sh[2] - sh[5] / 2, sh[4] - sh[2] + sh[5], sh[5] / 2];
+    const x = mid + k * w, t = s === "a" ? 0 : 1;
+    return `<path class="bm-half ${cls}"${style} d="M${mid},${y} H${x - k * r} A${r},${r} 0 0 ${t} ${x},${y + r} V${y + h - r} A${r},${r} 0 0 ${t} ${x - k * r},${y + h} H${mid} Z"></path>`;
   };
   const shapeSvg = (sh, cls, extra) => {
     const [k, ...v] = sh;
@@ -112,19 +165,29 @@
   // opts.tap: false draws a picture only (no tap areas)
   App.bmFigure = function (view, opts) {
     opts = opts || {};
-    const parts = this.bmParts(view);
+    const front = view !== "back", selZone = String(opts.sel || "").split("|")[0];
+    const lit = z => (opts.colors && opts.colors[z]) || (opts.hurt && opts.hurt.has(z)) || selZone === z;
+    const parts = this.bmParts(view).filter(p => !p.noTap || lit(p.zone));
     const head = ["circle", 130, 34, 23];
     const fat = (sh) => sh[0] === "line" ? [...sh.slice(0, 5), sh[5] + 12] : sh;
-    const under = [shapeSvg(head, "bm-under")].concat(parts.flatMap(p => p.shapes.map(sh => shapeSvg(fat(sh), "bm-under")))).join("");
+    const under = [shapeSvg(head, "bm-under")].concat(parts.filter(p => !p.noTap).flatMap(p => p.shapes.map(sh => shapeSvg(fat(sh), "bm-under")))).join("");
     const seamFor = (sh) => sh[0] === "line" ? shapeSvg([...sh.slice(0, 5), sh[5] + 5], "bm-seam") : "";
     const body = parts.map(p => {
-      const color = opts.colors && opts.colors[p.zone];
-      const isSel = opts.sel && (opts.sel === p.zone || opts.sel === p.zone + "|" + p.label);
+      // a part across the middle is painted in halves when only one side has a note or is picked
+      const split = SPLIT.includes(p.base);
+      const halves = !split ? "" : ["a", "b"].map(s => {
+        const z = p.zone + "-" + ((s === "a") === front ? "right" : "left");
+        if (!lit(z) || selZone === p.zone) return "";
+        const c = opts.colors && opts.colors[z];
+        return p.shapes.map(sh => halfSvg(sh, s, c ? ` style="--part:${c}"` : "", selZone === z ? "sel" : c ? "" : "hurt")).join("");
+      }).join("");
+      const color = !split && opts.colors && opts.colors[p.zone];
+      const isSel = opts.sel && (opts.sel === p.zone || opts.sel === p.zone + "|" + p.label || (split && selZone === p.zone));
       const cls = ["bm-zone", isSel ? "sel" : "", opts.hurt && opts.hurt.has(p.zone) ? "hurt" : ""].join(" ").trim();
       const style = color ? ` style="--part:${color}"` : "";
-      const hit = opts.tap === false ? "" : `<rect class="bm-hit" x="${p.hit[0]}" y="${p.hit[1]}" width="${p.hit[2]}" height="${p.hit[3]}" rx="12"></rect>`;
-      const a11y = opts.tap === false ? "" : ` role="button" tabindex="0" aria-label="${this.esc(p.label)}" aria-pressed="${!!isSel}"`;
-      return `<g class="${cls}"${style}${a11y} data-key="${p.key}" data-region="${p.region}" data-zone="${p.zone}" data-label="${this.esc(p.label)}" data-muscles="${this.esc(p.muscles)}">${p.shapes.map(seamFor).join("")}${p.shapes.map(sh => shapeSvg(sh, "bm-fill")).join("")}${hit}</g>`;
+      const hit = opts.tap === false || p.noTap ? "" : `<rect class="bm-hit" x="${p.hit[0]}" y="${p.hit[1]}" width="${p.hit[2]}" height="${p.hit[3]}" rx="12"></rect>`;
+      const a11y = opts.tap === false || p.noTap ? "" : ` role="button" tabindex="0" aria-label="${this.esc(p.label)}" aria-pressed="${!!isSel || (split && this.bmNoSide(selZone) === p.zone)}"`;
+      return `<g class="${cls}"${style}${a11y} data-base="${p.base}" data-side="${p.side || ""}">${p.shapes.map(seamFor).join("")}${p.shapes.map(sh => shapeSvg(sh, "bm-fill")).join("")}${halves}${hit}</g>`;
     }).join("");
     return `<svg class="bodymap-svg bm-figure" viewBox="0 0 ${VB_W} ${VB_H}" xmlns="http://www.w3.org/2000/svg"${opts.tap === false ? ' aria-hidden="true"' : ""}>
       <g class="bm-shadow">${under}</g>
@@ -132,14 +195,16 @@
       ${body}
     </svg>`;
   };
-  // where a part sits, in viewBox units (for badges placed beside it)
-  App.bmCenter = function (view, zone) {
-    const p = this.bmParts(view).find(x => x.zone === zone);
-    if (!p) return null;
-    const sh = p.shapes[0];
-    if (sh[0] === "circle" || sh[0] === "ellipse") return { x: sh[1], y: sh[2], key: p.key };
-    if (sh[0] === "rect") return { x: sh[1] + sh[3] / 2, y: sh[2] + sh[4] / 2, key: p.key };
-    return { x: (sh[1] + sh[3]) / 2, y: (sh[2] + sh[4]) / 2, key: p.key };
+  // where a note's badge goes, in viewBox units. A note for both sides of a pair gets one on each.
+  App.bmCenters = function (view, zone) {
+    const front = view !== "back", side = (/-(left|right)$/.exec(zone) || [])[1];
+    return this.bmParts(view).filter(p => p.zone === zone || (this.bmNoSide(p.zone) === this.bmNoSide(zone) && (!side || !p.side))).map(p => {
+      const sh = p.shapes[0], onA = side ? (side === "right") === front : p.key.endsWith("_a");
+      const c = sh[0] === "circle" || sh[0] === "ellipse" ? { x: sh[1], y: sh[2] }
+        : sh[0] === "rect" ? { x: sh[1] + sh[3] / 2, y: sh[2] + sh[4] / 2 } : { x: (sh[1] + sh[3]) / 2, y: (sh[2] + sh[4]) / 2 };
+      if (side && !p.side) c.x += (onA ? -1 : 1) * (sh[0] === "rect" ? sh[3] / 4 : sh[5] / 4);
+      return Object.assign(c, { side: onA ? "a" : "b" });
+    });
   };
   App.BM_VIEWBOX = [VB_W, VB_H];
 
@@ -178,7 +243,8 @@
   // ---- helpers shared with the Exercises tab (the body map now lives there) ----
   App.bmHurtSet = function () {
     const weekAgo = Date.now() - 7 * 86400000;
-    return new Set(this.state.bodyLogs.filter(b => new Date(b.date).getTime() > weekAgo && b.pain >= 3).map(b => b.region));
+    return new Set(this.state.bodyLogs.filter(b => new Date(b.date).getTime() > weekAgo && b.pain >= 3)
+      .flatMap(b => this.bmNoSide(b.region) === b.region ? [b.region, b.region + "-left", b.region + "-right"] : [b.region]));
   };
   App.bmSvg = function (view, selZone) {
     return this.bmFigure(view, { sel: selZone, hurt: this.bmHurtSet() });
@@ -194,35 +260,48 @@
       </div>`);
   };
 
-  App.openRegionSheet = function (regionId, zoneId, label, muscles) {
-    const r = this.region(regionId);
-    this.pushView("region:" + regionId + ":" + zoneId + ":" + (label || ""), () => this.openRegionSheet(regionId, zoneId, label, muscles));
+  App.openRegionSheet = function (regionId, zoneId, label, muscles, muscle) {
+    const r = this.region(regionId), mus = window.BODY_MUSCLES[muscle];
+    this.pushView("region:" + regionId + ":" + zoneId + ":" + (label || "") + ":" + (muscle || ""), () => this.openRegionSheet(regionId, zoneId, label, muscles, muscle));
     // leave out catch-all entries (general fitness, post-surgery) that read as unrelated causes
     const conds = window.CONDITIONS.filter(c => !c.hidden && c.regions.includes(regionId) && (c.commonRank ?? 999) < 999)
       .sort((a, b) => (a.commonRank ?? 999) - (b.commonRank ?? 999));
-    const exs = window.EXERCISES.filter(e => e.region === regionId && e.type !== "yoga");
+    const areaExs = window.EXERCISES.filter(e => e.region === regionId && e.type !== "yoga");
+    const own = mus ? window.exercisesForMuscle(muscle) : [], exs = own.length ? own : areaExs;
     let painVal = null;
-    const last = (this.state.bodyLogs || []).filter(b => b.region === zoneId).slice(-1)[0];
+    const feel = new Set();
+    // notes from before left and right were split still count as "last time"
+    const last = (this.state.bodyLogs || []).filter(b => b.region === zoneId || b.region === this.bmNoSide(zoneId)).slice(-1)[0];
+    const lastDetail = last ? this.noteDetail(last) : "";
+    const lastWhere = last && last.region !== zoneId ? " for " + (last.label || r.name).toLowerCase() : "";
+    const inFront = this.bmParts("front").some(p => p.zone === zoneId || p.zone === this.bmNoSide(zoneId));
     const WORDS = ["No pain", "Barely there", "Mild", "Mild", "Moderate", "Moderate", "Strong", "Strong", "Severe", "Severe", "Worst possible"];
     this._rsOpen = this._rsOpen || {};
 
     this.openModal(label || r.name, `
       <section class="fin-card rs-card">
         <div class="rs-head">
-          <div class="rs-mini">${this.bmFigure(zoneId && /-(right|left)$/.test(zoneId) && /^(hamstring|calf)/.test(zoneId) || ["upper-back", "lower-back"].includes(zoneId) ? "back" : "front", { sel: zoneId, tap: false })}</div>
+          <div class="rs-mini">${this.bmFigure(inFront ? "front" : "back", { sel: zoneId, tap: false })}</div>
           <div>
             <h2>How does it feel right now?</h2>
-            <p class="fin-hint">${last ? `Last time: ${last.pain} out of 10, ${this.fmtDate(last.date)}.` : "0 means no pain, 10 is the worst."}</p>
+            ${mus ? `<p class="rs-exact">${this.esc(mus[0])} <span class="anat">(${this.esc(mus[1])})</span></p>` : ""}
+            <p class="fin-hint">${last ? `Last time${this.esc(lastWhere)}: ${last.pain} out of 10, ${this.fmtDate(last.date)}.${lastDetail ? " " + this.esc(lastDetail) + "." : ""}` : "0 means no pain, 10 is the worst."}</p>
           </div>
         </div>
         <div class="pain-steps" id="rs-pain" role="group" aria-label="Pain from 0 to 10">${Array.from({ length: 11 }, (_, i) => `<button class="pain-num pain-step ${i <= 3 ? "lo" : i <= 6 ? "mid" : "hi"}" data-p="${i}" aria-label="Pain ${i}" style="height:${2.4 + i * 0.22}rem">${i}</button>`).join("")}</div>
         <div class="pain-steps-ends"><span>No pain</span><span>Worst</span></div>
         <div class="rs-word" id="rs-word" aria-live="polite">Tap a number</div>
         ${regionId === "chest" ? `<div class="exd-caution" id="rs-chest" style="display:none;margin-bottom:0.8rem">${this.icon("alert")}<span>Chest pain or pressure can be a heart problem. If it is new, or comes with trouble breathing, call 911 or your local emergency number.</span></div>` : ""}
+        <div class="rs-feel">
+          <h3 id="rs-feel-h">What does it feel like?</h3>
+          <p class="fin-hint">Pick any that fit, or skip this.</p>
+          <div class="rs-kinds" role="group" aria-labelledby="rs-feel-h">${FEELS.map(f => `<button class="opt-btn" data-feel="${f[0]}" aria-pressed="false">${f[1]}</button>`).join("")}</div>
+          <div class="exd-caution" id="rs-numb" aria-live="polite" hidden>${this.icon("alert")}<span>New numbness or weakness is worth telling a doctor or physical therapist about. <button class="link-quiet" id="rs-numb-help">When to stop and get help</button></span></div>
+        </div>
         <input type="text" id="rs-note" placeholder="Anything to add? Like: stiff in the morning" aria-label="Note">
         <button class="btn big grad" id="rs-log" disabled>Save how it feels</button>
       </section>
-      ${muscles ? `<div class="bm-muscle-note">${this.icon("person")}<span><strong>Muscles here:</strong> ${this.esc(muscles)}</span></div>` : ""}
+      ${muscles && !mus ? `<div class="bm-muscle-note">${this.icon("person")}<span><strong>Muscles here:</strong> ${this.esc(muscles)}</span></div>` : ""}
       <button class="re-more-toggle rs-toggle" data-sec="why" aria-expanded="${!!this._rsOpen.why}">${this.icon("bulb")}<span>Common things people notice</span>${this.icon(this._rsOpen.why ? "chevU" : "chevD")}</button>
       <div class="rs-sec" id="rs-why" ${this._rsOpen.why ? "" : "hidden"}>
         <p class="re-hint">Things many people notice in this area. These are starting points, not a diagnosis. Only a professional can tell you what is going on for you.</p>
@@ -232,7 +311,7 @@
             <div class="region-issue-blurb">${this.esc(c.blurb)}</div>
           </button>`).join("") || `<p class="home-list-empty">Nothing listed for this area.</p>`}
       </div>
-      <button class="re-more-toggle rs-toggle" data-sec="ex" aria-expanded="${!!this._rsOpen.ex}">${this.icon("book")}<span>Exercises for this area (${exs.length})</span>${this.icon(this._rsOpen.ex ? "chevU" : "chevD")}</button>
+      <button class="re-more-toggle rs-toggle" data-sec="ex" aria-expanded="${!!this._rsOpen.ex}">${this.icon("book")}<span>Exercises for this ${own.length ? "muscle" : "area"} (${exs.length})</span>${this.icon(this._rsOpen.ex ? "chevU" : "chevD")}</button>
       <div class="rs-sec" id="rs-ex" ${this._rsOpen.ex ? "" : "hidden"}>
         ${exs.slice(0, 5).map(ex => this.exItemHtml(ex)).join("")}
         ${exs.length > 5 ? `<button class="link-quiet rs-all" id="rs-all">See all ${exs.length} in Exercises</button>` : ""}
@@ -251,6 +330,7 @@
     const all = body.querySelector("#rs-all");
     if (all) all.onclick = () => {
       this._lib.region = regionId;
+      this._lib.muscle = own.length ? muscle : "";
       this.closeModal();
       this.showPage("library");
     };
@@ -266,11 +346,21 @@
       const chest = body.querySelector("#rs-chest");
       if (chest) chest.style.display = p >= 1 ? "" : "none";
     });
+    body.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => {
+      const k = b.dataset.feel, on = !feel.has(k);
+      if (on) feel.add(k); else feel.delete(k);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+      body.querySelector("#rs-numb").hidden = !feel.has("tingling");
+    });
+    body.querySelector("#rs-numb-help").onclick = () => this.openHelpSheet();
     body.querySelector("#rs-log").onclick = () => {
-      this.state.bodyLogs.push({
+      const entry = {
         date: new Date().toISOString(), region: zoneId, label: label || r.name,
         pain: painVal, note: body.querySelector("#rs-note").value.trim()
-      });
+      };
+      if (mus) entry.muscle = muscle;
+      if (feel.size) entry.feel = [...feel];
+      this.state.bodyLogs.push(entry);
       this.save(); this.closeModal(); this.refresh();
       if (painVal >= this.PAIN_HIGH) this.openPainCard(painVal, label || r.name);
       else this.toast("Saved. You can see it in Progress.");
@@ -289,7 +379,7 @@
       else {
         routine = {
           id: this.uid(), name: r.name + (regionId === "chest" || regionId === "arms" ? " Routine" : " Care"), desc: "", onHome: true, archived: false,
-          items: exs.slice().sort((a, b) => a.level - b.level).slice(0, 7).map(ex => ({
+          items: areaExs.slice().sort((a, b) => a.level - b.level).slice(0, 7).map(ex => ({
             exId: ex.id, sets: ex.dose.sets || 1, reps: ex.dose.reps || 0, hold: ex.dose.hold || 0,
             timeSec: ex.dose.timeSec || 0, perSide: !!ex.dose.perSide
           }))

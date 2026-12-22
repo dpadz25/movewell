@@ -16,7 +16,7 @@ PT patients rarely get good tools. The apps that exist are outdated, missing exe
 4. **Routines.** Start from 42 ready-made plans in 12 groups (neck and posture, back and core, hips and knees, balance, gym strength, cardio, yoga, qi gong, relaxation, and more) or build your own. Adjust sets, reps, hold times, and per-side settings, add warmups, and link exercises into supersets. Replacing an exercise opens on similar moves, closest matches first.
 5. **Guided sessions.** One exercise at a time with big buttons, set logging (reps and weight), hold timers with chimes, automatic rest timers that remember your preferred length (or set it in Settings), and a "last time you did..." memory. Finishing triggers a confetti celebration.
 6. **Feel tracking.** After each session: five labeled faces (Great to Sore), a 0 to 10 pain rating for each side you have logged recently, and notes. High pain scores show clear guidance on when to stop and get help.
-7. **Find by body area.** Inside the Exercises tab, pick an area from a simple list or switch on the 3D body map, which you can turn with a finger. Left and right are tracked separately, so you can log how each side feels, read about common causes, and make a routine for that exact spot.
+7. **Find by body area.** Inside the Exercises tab, pick an area from a simple list or switch on the 3D body map, which you can turn with a finger. Tap an area to move in close, then pick the exact muscle, including deep ones like the QL. Left and right are tracked separately, so you can log how each side feels and what the feeling is like, read about common causes, and make a routine for that exact spot.
 8. **Plan your week.** Put routines on days of the week from Home.
 9. **Progress.** Streaks, weekly session charts, feeling and pain trends over time, per-exercise progress charts, body weight history, and full session history.
 10. **Comfort settings.** Seven text sizes (or match the iPhone's own text size), two color themes, dark mode, chimes, and a light buzz when you tap buttons.
@@ -50,7 +50,7 @@ js/progress.js      charts and history
 
 ## Credits
 
-3D body: [BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html). Changed for this app: simplified, recolored, and the lats and front belly muscles were shaped by hand. If a phone cannot show 3D, the flat body map is used instead.
+3D body: [BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html). Changed for this app: simplified, recolored, and the lats, front belly and QL muscles were shaped by hand. If a phone cannot show 3D, the flat body map is used instead.
 
 ## Important
 

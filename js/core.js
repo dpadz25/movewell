@@ -28,7 +28,9 @@
         routines: [],
         customExercises: [],
         logs: [],       // completed sessions
-        bodyLogs: [],   // body-feel entries from the body map
+        // body-feel entries from the body map: {date, region, label, pain, note} and, only when picked,
+        // muscle (a key in js/data/muscles.js) and feel (a list like ["achy"]). Older entries have neither.
+        bodyLogs: [],
         bodyWeightLogs: [], // weigh-in history: {id, date, weightLb}
         plans: {},      // planned routines from the calendar: {"YYYY-MM-DD": routineId}
         safetyAck: false,  // has seen the safety note (onboarding sets this; older saves see it once on Home)

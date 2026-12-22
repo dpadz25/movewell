@@ -784,8 +784,10 @@
     const monthAgo = Date.now() - 30 * 86400000;
     const latest = {};
     (this.state.bodyLogs || []).forEach(b => { if (new Date(b.date).getTime() > monthAgo) latest[b.region] = b; });
-    const zones = Object.values(latest).filter(b => b.pain > 0).sort((x, y) => new Date(y.date) - new Date(x.date)).slice(0, 2);
-    const painAsk = zones.length ? zones.map(b => ({ key: b.region, label: b.label || this.region(String(b.region).replace(/-(left|right)$/, "")).name, before: b.pain }))
+    // a newer left or right note replaces the older one for the whole area, so it is not asked twice
+    const replaced = b => ["-left", "-right"].some(s => latest[b.region + s] && new Date(latest[b.region + s].date) > new Date(b.date));
+    const zones = Object.values(latest).filter(b => b.pain > 0 && !replaced(b)).sort((x, y) => new Date(y.date) - new Date(x.date)).slice(0, 2);
+    const painAsk = zones.length ? zones.map(b => ({ key: b.region, label: b.label || this.region(String(b.region).replace(/-(left|right)$/, "")).name, before: b.pain, muscle: b.muscle }))
       : this.wantsRehab() ? [{ key: "", label: "", before: null }] : [];
     const painVals = {};
     const FEELS = [[5, "Great"], [4, "Good"], [3, "Okay"], [2, "Tired"], [1, "Sore"]];
@@ -812,7 +814,7 @@
         ${painAsk.map((z, i) => `
           <div class="fin-card">
             <h2>${z.label ? this.esc(z.label) + " now" : "Any pain right now?"}</h2>
-            <p class="fin-hint">${z.before != null ? `It was ${z.before} out of 10 last time. ` : ""}0 means no pain, 10 is the worst.</p>
+            <p class="fin-hint">${z.muscle && window.BODY_MUSCLES[z.muscle] ? this.esc(window.BODY_MUSCLES[z.muscle][0]) + ". " : ""}${z.before != null ? `It was ${z.before} out of 10 last time. ` : ""}0 means no pain, 10 is the worst.</p>
             <div class="pain-scale fin-pain" data-z="${i}">${Array.from({ length: 11 }, (_, n) => `<button class="pain-num" data-p="${n}" aria-label="Pain ${n}">${n}</button>`).join("")}</div>
           </div>`).join("")}
         <input type="text" id="cel-note" placeholder="Anything to remember? (optional)" aria-label="Note about today">
@@ -841,7 +843,7 @@
       // each side's answer also becomes a body note, so the Body area map stays current
       Object.entries(painVals).forEach(([i, p]) => {
         const z = painAsk[i];
-        if (z && z.key) this.state.bodyLogs.push({ date: new Date().toISOString(), region: z.key, label: z.label, pain: p, note: "After " + s.routineName });
+        if (z && z.key) this.state.bodyLogs.push(Object.assign({ date: new Date().toISOString(), region: z.key, label: z.label, pain: p, note: "After " + s.routineName }, z.muscle ? { muscle: z.muscle } : {}));
       });
       this.state.logs.push(log);
       this.save();
