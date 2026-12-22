@@ -54,6 +54,16 @@
     this._openSessionUI();
   };
 
+  // the short session offered at the end of onboarding: a few exercises from routine r, one set each
+  App.startFirstSession = function (r, items) {
+    this._sess = {
+      routineId: r.id, routineName: "Your first session", first: true, restSec: this.FIRST_REST,
+      start: Date.now(), idx: 0,
+      items: items.map(it => ({ ...it, logged: [], skipped: false }))
+    };
+    this._openSessionUI();
+  };
+
   // shared by fresh starts and resumed sessions: overlay, clock, first render
   App._openSessionUI = function () {
     document.getElementById("session").classList.add("open");
@@ -121,7 +131,8 @@
         <button class="btn big" data-x="resume">${this.icon("play")} Keep going</button>
         <div class="menu-list" style="margin-top:0.7rem">
           <button class="menu-item" data-x="hurt">${this.icon("heart")}<span>This hurts</span></button>
-          <button class="menu-item" data-x="end">${this.icon("close")}<span>End for today<br><small>Ending early does not save this session</small></span></button>
+          ${doneCount ? `<button class="menu-item" data-x="stop">${this.icon("check")}<span>Save and stop for today<br><small>What you did still counts</small></span></button>` : ""}
+          <button class="menu-item" data-x="end">${this.icon("close")}<span>${doneCount ? "Stop without saving" : "Stop for today"}</span></button>
         </div>`);
     }
     const body = document.getElementById("modal-body");
@@ -138,7 +149,7 @@
       if (x === "skip") { this._pauseOpen = false; this.closeModal(); it.skipped = it.logged.length === 0; it.hurt = true; this.advance(); return; }
       if (x === "help") { this.openHelpSheet(); return; }
       if (x === "stop") {
-        // stopping because it hurts is never penalized: whatever was done is saved, with no warning to keep going
+        // stopping early is never penalized: whatever was done is saved, with no warning to keep going
         this._pauseOpen = false;
         this.closeModal();
         if (!s.items.some(y => y.logged.length > 0)) { this.teardownSession(); this.toast("Stopped. Rest up and take care."); return; }
@@ -146,13 +157,13 @@
         return;
       }
       if (x === "end") {
-        // ending early for other reasons does not save
+        // the person asked not to save, so check once
         this._pauseOpen = false;
         this.closeModal();
         if (!s.items.some(y => y.logged.length > 0)) { this.teardownSession(); return; }
         this.renderSessionStep();
         this.confirm("End without saving?",
-          "If you end now, today's exercises will not be saved.",
+          "What you did today will not be saved.",
           () => { this.teardownSession(); this.toast("Session ended. It was not saved."); },
           "End, don't save", null, "Keep going");
       }
@@ -242,7 +253,15 @@
     document.getElementById("session-progress-text").textContent = it.warmup
       ? "Warmup " + (s.idx + 1) + " of " + wuCount
       : "Exercise " + (s.idx + 1 - wuCount) + " of " + (total - wuCount);
-    document.getElementById("session-progressbar-fill").style.width = ((s.idx) / total * 100) + "%";
+    this.paintSessionBar();
+    // instructions start open on an exercise this person has never done, and closed after that
+    if (it._howtoOpen === undefined) it._howtoOpen = !prev;
+    // the ring fills a little with every set. Start from where it was so the change is seen moving.
+    const ringTo = Math.min(1, done / targetSets);
+    const last = this._ring && this._ring.it === it ? this._ring : { v: ringTo, sets: doneSets };
+    const freshSet = doneSets > last.sets;
+    this._ring = { it, v: ringTo, sets: doneSets };
+    const ring = `<svg class="sp-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"></circle><circle class="sp-ring-fg" id="sp-ring-fg" cx="50" cy="50" r="46" pathLength="1" style="stroke-dashoffset:${1 - last.v}"></circle></svg>`;
 
     // ----- calm panel layout: one big glanceable number, one main action -----
     const tone = yoga || ex.type === "mobility" ? "blue" : ex.type === "stretch" ? "coral" : (ex.type === "lift" || ex.type === "cardio") ? "amber" : "accent";
@@ -251,7 +270,7 @@
     const allDone = !yoga && done >= targetSets;
     const sideLabel = it.perSide ? (done % 2 === 0 ? "first side" : "other side") : "";
     const roundDots = Array.from({ length: Math.min(roundsTotal, 8) }, (_, i) =>
-      `<span class="sp-dot ${i < doneSets ? "done" : i === doneSets && !allDone ? "now" : ""}">${i + 1}</span>`).join("");
+      `<span class="sp-dot ${i < doneSets ? "done" + (freshSet && i === doneSets - 1 ? " fresh" : "") : i === doneSets && !allDone ? "now" : ""}">${i + 1}</span>`).join("");
     const chips = `
       ${it.warmup ? `<span class="sp-chip">Warmup</span>` : ""}
       <span class="sp-chip">${this.esc(t.name)}${it.perSide ? " · each side" : ""}</span>
@@ -278,7 +297,7 @@
     } else if (isTimed) {
       centerHtml = `
         <div class="hold-timer" id="hold-timer">
-          <div class="sp-big hold-timer-display" id="hold-display" role="timer">${this.fmtClock(timerTarget)}</div>
+          <div class="sp-ringed timed">${ring}<div class="sp-big hold-timer-display" id="hold-display" role="timer">${this.fmtClock(timerTarget)}</div></div>
           <div class="sp-big-label">${it.timeSec > 0 ? "keep going until the chime" : "hold until the chime"}${sideLabel ? ", " + sideLabel : ""}</div>
         </div>`;
       underHtml = `<div class="sp-dots-label">Round ${roundNow} of ${roundsTotal}</div><div class="sp-dots">${roundDots}</div>`;
@@ -286,7 +305,7 @@
       centerHtml = `
         <div class="sp-counter">
           <button class="sp-round-btn" id="rep-minus" aria-label="One less rep">${this.icon("minus")}</button>
-          <div><div class="sp-big stepper-val" id="rep-val" aria-live="polite">${it.reps || 10}</div><div class="sp-big-label">reps${sideLabel ? ", " + sideLabel : ""}</div></div>
+          <div><div class="sp-ringed">${ring}<div class="sp-big stepper-val" id="rep-val" aria-live="polite">${it.reps || 10}</div></div><div class="sp-big-label">reps${sideLabel ? ", " + sideLabel : ""}</div></div>
           <button class="sp-round-btn solid" id="rep-plus" aria-label="One more rep">${this.icon("plus")}</button>
         </div>`;
       underHtml = `<div class="sp-dots-label">Set ${roundNow} of ${roundsTotal}</div><div class="sp-dots">${roundDots}</div>`;
@@ -317,7 +336,7 @@
     const tip = (ex.tips && ex.tips[0]) || "";
     const cautions = [...new Set([version.caution, ex.caution].filter(Boolean))]; // a version's own caution comes first
     document.getElementById("session-body").innerHTML = `
-      <section class="sp-panel tone-${tone}" aria-label="${this.esc(displayName)}">
+      <section class="sp-panel tone-${tone}${usesWeight && !it.warmup ? " with-weight" : ""}" aria-label="${this.esc(displayName)}">
         <div class="sp-chips">${chips}</div>
         <h1 class="sp-name session-ex-name">${this.esc(displayName)}</h1>
         <div class="sp-goal${yoga || (!isTimed && it.hold > 0) ? " keep" : ""}">Goal: ${this.doseText(it)}</div>
@@ -328,14 +347,14 @@
       ${gMembers ? `<div class="ss-session-note">${this.icon("link")}<span>Alternates with <strong>${partnerNames}</strong>. No rest between them.</span></div>` : ""}
       <button class="session-howto-toggle" id="howto-toggle" aria-expanded="${it._howtoOpen ? "true" : "false"}"><span style="display:inline-flex;align-items:center;gap:0.5rem">${this.icon("book")} How to do it</span><span id="howto-chev" style="display:inline-flex">${it._howtoOpen ? this.icon("chevU") : this.icon("chevD")}</span></button>
       <div class="session-howto${it._howtoOpen ? " open" : ""}" id="howto">
+        <ol class="exd-steps">${ex.howTo.map(x => `<li>${this.esc(x)}</li>`).join("")}</ol>
         ${(ex.variations && ex.variations.length) ? `
-        <div class="sp-sub">Easier or harder version</div>
+        <div class="sp-sub sp-tip-head">Easier or harder version</div>
         ${ex.variations.length > this.MAX_VERSION_CHIPS ? this.versionButtonHtml(ex, it.variant, "sess-version") : `<div class="chip-row" id="sess-variants" style="margin-bottom:0.8rem">
           <button class="chip small-chip ${!it.variant ? "on" : ""}" data-v="">${this.esc(ex.name)}</button>
           ${ex.variations.map(v => `<button class="chip small-chip ${it.variant === v.name ? "on" : ""}" data-v="${this.esc(v.name)}">${this.esc(v.name)}</button>`).join("")}
         </div>`}` : ""}
         ${it.variant && variantNote ? `<p class="sp-note">${this.esc(variantNote)}</p>` : ""}
-        <ol class="exd-steps">${ex.howTo.map(x => `<li>${this.esc(x)}</li>`).join("")}</ol>
         <div class="sess-muscles" style="margin-top:0.6rem">${this.icon("person")}<span><strong>Muscles:</strong> ${this.muscleDetail(ex.muscles)}</span></div>
         <a class="video-link" href="${yt}" target="_blank" rel="noopener" style="margin-top:0.6rem">${this.icon("video")} Watch a video</a>
         ${canLinkNext ? `<button class="ss-link-inline" id="sess-ss-link">${this.icon("link")} Pair with next: ${this.esc(nxt.variant || (this.ex(nxt.exId) || {}).name)}</button>` : ""}
@@ -344,6 +363,9 @@
       </div>
       <div id="sets-done" class="sp-sets-done">${this.setsDoneHtml(it)}</div>
     `;
+
+    const ringEl = document.getElementById("sp-ring-fg");
+    if (ringEl && last.v !== ringTo) { ringEl.getBoundingClientRect(); ringEl.style.strokeDashoffset = 1 - ringTo; }
 
     const isLast = s.idx === total - 1;
     document.getElementById("session-nav").innerHTML = `
@@ -443,6 +465,13 @@
     this.persistSession();
   };
 
+  // the bar at the top moves with every set, not only with every exercise
+  App.paintSessionBar = function () {
+    const s = this._sess, it = s.items[s.idx];
+    const part = Math.min(1, it.logged.length / Math.max(1, it.sets * (it.perSide ? 2 : 1)));
+    document.getElementById("session-progressbar-fill").style.width = ((s.idx + part) / s.items.length * 100) + "%";
+  };
+
   // display name of the session item at idx, for "Up next" hints
   App.upNextName = function (idx) {
     const s = this._sess;
@@ -498,6 +527,7 @@
 
   App.afterSetLogged = function (it) {
     this.persistSession();
+    this.paintSessionBar();
     const targetSets = it.sets * (it.perSide ? 2 : 1);
     this.chime();
     it.skipped = false;
@@ -568,6 +598,9 @@
     holdEl.classList.add("running");
     startBtn.innerHTML = App.icon("pause") + " Pause";
     disp.textContent = this.fmtClock(remaining);
+    // while a timer runs, the ring empties with the seconds
+    const ring = () => { const el = document.getElementById("sp-ring-fg"); if (el) el.style.strokeDashoffset = 1 - Math.max(0, remaining) / target; };
+    holdEl.classList.add("counting"); ring();
     let paused = false;
     startBtn.onclick = () => {
       paused = !paused;
@@ -584,6 +617,7 @@
       }
       const d = document.getElementById("hold-display");
       if (d) d.textContent = this.fmtClock(remaining);
+      ring();
     }, 1000);
   };
   App.stopHoldTimer = function () { clearInterval(this._holdT); this._holdT = null; };
@@ -591,6 +625,7 @@
   App.logTimedSet = function (it, sec, manual) {
     it.logged.push({ sec });
     this.persistSession();
+    this.paintSessionBar();
     const targetSets = it.sets * (it.perSide ? 2 : 1);
     if (!manual) this.chime();
     it.skipped = false;
@@ -612,6 +647,8 @@
   // ---------- rest timer ----------
   // the person's rest length, set in Settings or remembered from the rest screen
   App.restLen = function () {
+    // the first session keeps its own short rest until the person picks a length themselves
+    if (this._sess && this._sess.restSec) return this._sess.restSec;
     const s = Number(this.state.profile.restSec);
     return Number.isFinite(s) && s >= 15 ? s : 60;
   };
@@ -669,6 +706,7 @@
       // remember the new length so the next rest starts there
       chosen = Math.min(600, Math.max(15, chosen + Number(b.dataset.add)));
       this.state.profile.restSec = chosen;
+      if (this._sess) delete this._sess.restSec;
       this.save();
       noteEl.textContent = "Next rest: " + this.fmtClock(chosen);
       paint();
@@ -677,7 +715,7 @@
   };
 
   // ---------- finish + celebration ----------
-  // opts.early: the person stopped because something hurt. Save what was done, skip the half-done rule and the confetti.
+  // opts.early: the person stopped before the end. Save what was done, skip the half-done rule and the confetti.
   App.finishSession = function (opts) {
     const early = !!(opts && opts.early);
     const s = this._sess;
@@ -695,9 +733,10 @@
       const firstLeft = s.items.findIndex(i => !i.warmup && i.logged.length === 0);
       this._pauseOpen = true;
       this.openModal("Not quite a full session", `
-        <p class="sp-note" style="margin:0 0 0.9rem">You did ${doneMain} of ${main.length} exercises. A session is saved once ${need} are done. ${this.wantsRehab() ? "If something hurts, go back and tap the heart at the top." : ""}</p>
+        <p class="sp-note" style="margin:0 0 0.9rem">You did ${doneMain} of ${main.length} exercises. You can go back, or save what you did. ${this.wantsRehab() ? "If something hurts, go back and tap the heart at the top." : ""}</p>
         <button class="btn big" id="fin-back">${this.icon("arrowLeft")} Go back</button>
         <div class="menu-list" style="margin-top:0.7rem">
+          <button class="menu-item" id="fin-save">${this.icon("check")}<span>Save and stop for today</span></button>
           <button class="menu-item" id="fin-quit">${this.icon("close")}<span>End without saving</span></button>
         </div>`);
       const body = document.getElementById("modal-body");
@@ -707,6 +746,7 @@
         this.persistSession();
         this.renderSessionStep();
       };
+      body.querySelector("#fin-save").onclick = () => { this._pauseOpen = false; this.closeModal(); this.finishSession({ early: true }); };
       body.querySelector("#fin-quit").onclick = () => {
         this._pauseOpen = false; this.closeModal();
         this.teardownSession();
@@ -723,7 +763,8 @@
 
     this._pendingLog = {
       id: this.uid(), date: new Date().toISOString(),
-      routineId: s.routineId, routineName: s.routineName,
+      // the first session is only part of its routine, so the routine itself still shows as not done
+      routineId: s.first ? "" : s.routineId, routineName: s.routineName,
       durationSec, exercisesDone: doneItems.length, setsDone: totalSets,
       items: s.items.map(i => ({ exId: i.exId, name: i.variant || (this.ex(i.exId) || {}).name || i.exId, sets: i.logged, skipped: i.skipped, warmup: !!i.warmup, hurt: !!i.hurt })),
       feel: null, pain: null, note: ""

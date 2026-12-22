@@ -958,17 +958,30 @@
       ob.classList.add("open");
       this._obData = { name: "", goal: "", fitGoals: [], groups: [], conditions: [], textSize: "normal", theme: "forest" };
       // if the app was closed halfway through, pick up where they left off
-      let first = "name";
+      let next = "name", started = false;
       try {
         const draft = JSON.parse(localStorage.getItem(OB_DRAFT_KEY) || "null");
         if (draft && draft.d && typeof draft.d === "object") {
           this._obData = Object.assign(this._obData, draft.d);
           this.applyTextSize(this._obData.textSize);
           document.documentElement.setAttribute("data-theme", this._obData.theme === "pink" ? "pink" : "forest");
-          if (this.obSteps().includes(draft.step) && draft.step !== "done") first = draft.step;
+          if (this.obSteps().includes(draft.step) && draft.step !== "done") next = draft.step;
+          started = true;
         }
       } catch (e) { /* a bad draft just means we start fresh */ }
-      this.onboardStep(first);
+      // the animated welcome always comes first. Then someone who opened the link in an iPhone browser
+      // is shown how to install the app, unless they already chose to try it in the browser.
+      this._obAfterHello = this.needsInstall() && !started ? "install" : next;
+      this.onboardStep("hello");
+    },
+    // iPhone and iPad keep the installed app's saved data apart from the browser's, so anyone who
+    // sets up in the browser and installs later would start over. Ask them to install first.
+    isAppleTouch() {
+      return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    },
+    needsInstall() {
+      const installed = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      return this.isAppleTouch() && !installed;
     },
     // the steps depend on the goal: pain questions only for rehab, fitness choices only for fitness
     obSteps() {
@@ -1055,9 +1068,8 @@
       const bindHead = back => {
         const bb = inner.querySelector("#ob-back"); if (bb) bb.onclick = back;
       };
-      if (n === "name") {
+      if (n === "hello") {
         inner.innerHTML = `
-          ${this.obHead("name")}
           <div class="ob-welcome">
             <div class="ob-hero" aria-hidden="true">
               <div class="ob-sun"></div>
@@ -1065,12 +1077,41 @@
               <div class="ob-logo">${this.icon("leaf")}</div>
             </div>
             <h1 class="ob-rise d1">Welcome to MoveWell</h1>
-            <p class="ob-rise d2">Your exercises, your pace. Let us set things up together with a few quick questions.</p>
+            <p class="ob-rise d2">Your exercises, your pace.</p>
           </div>
-          <label class="ob-name ob-rise d3"><span>What should we call you? <em class="ob-opt">(optional)</em></span>
+          <div class="ob-foot"><button class="btn big grad ob-next ob-rise d3" id="ob-hello">Get started</button></div>
+        `;
+        inner.querySelector("#ob-hello").onclick = () => this.onboardStep(this._obAfterHello);
+      }
+      if (n === "install") {
+        // browsers inside other apps (Instagram, Facebook) usually cannot install, so Safari comes first there
+        const inApp = !/Safari\//.test(navigator.userAgent);
+        const device = /iPhone|iPod/.test(navigator.userAgent) ? "phone" : "iPad";
+        const how = (inApp ? [["swap", "Open this page in Safari", "Look for a menu or a compass picture on this screen."]] : []).concat([
+          ["share", "Tap Share", "It may be behind the three dots next to the web address."],
+          ["addSquare", "Tap Add to Home Screen", "Scroll down to find it. Then tap Add."],
+          ["leaf", "Open MoveWell", "Tap the new MoveWell picture on your Home Screen."]
+        ]);
+        inner.innerHTML = `
+          <h1 class="ob-title ob-install-title">Put MoveWell on your ${device}</h1>
+          <p class="ob-lead ob-install-lead">It opens like any other app, and your progress stays in one place.</p>
+          <ol class="ob-install ob-stag">
+            ${how.map((h, i) => `<li class="ob-plan"><span class="tile accent ob-goal-icon">${this.icon(h[0])}</span><span><strong>${i + 1}. ${h[1]}</strong><span class="ob-step-sub">${h[2]}</span></span></li>`).join("")}
+          </ol>
+          <p class="ob-ideas">You can also try it here first. If you add it later, you will need to set it up again.</p>
+          <div class="ob-foot"><button class="btn big secondary ob-next" id="ob-skip-install">Just try it here for now</button></div>
+        `;
+        inner.querySelector("#ob-skip-install").onclick = () => this.onboardStep("name");
+      }
+      if (n === "name") {
+        inner.innerHTML = `
+          ${this.obHead("name")}
+          <h1 class="ob-title">What should we call you?</h1>
+          <p class="ob-lead">A few quick questions and you are ready to move.</p>
+          <label class="ob-name"><span>First name <em class="ob-opt">(optional)</em></span>
             <input type="text" id="ob-name" placeholder="Your first name" autocomplete="given-name" value="${this.esc(d.name)}">
           </label>
-          <div class="ob-foot"><button class="btn big grad ob-next ob-rise d3" id="ob-next1">Continue</button></div>
+          <div class="ob-foot"><button class="btn big grad ob-next" id="ob-next1">Continue</button></div>
         `;
         const go = () => { d.name = inner.querySelector("#ob-name").value.trim(); this.obGo("name", 1); };
         inner.querySelector("#ob-next1").onclick = go;
@@ -1259,28 +1300,82 @@
       }
       if (n === "done") {
         const plan = this.obPlannedTemplates();
-        const ideas = this.obSuggestedTemplates();
+        const first = this.firstSessionItems(plan[0]);
+        const own = first.every(it => it.srcIdx >= 0);
+        const names = plan.map(t => `<strong>${this.esc(t.name)}</strong>`).join(" and ");
+        const gear = this.firstSessionGear(first);
         inner.innerHTML = `
           ${this.obHead("done")}
-          <div class="ob-leaves" aria-hidden="true">${[8, 22, 38, 55, 70, 84, 94].map((x, i) => `<span class="ob-leaf" style="left:${x}%;animation-delay:${-i * 1.3}s;animation-duration:${8 + (i % 3) * 2}s">${this.icon("leaf")}</span>`).join("")}</div>
           <div class="ob-done ob-stag">
             <h1 class="ob-title">${d.name ? "You are all set, " + this.esc(d.name) + "." : "You are all set."}</h1>
-            <p class="ob-lead">${plan.length ? (plan.length === 1 ? "We picked a routine to get you started. You can change it any time." : "We picked " + plan.length + " routines to get you started. You can change them any time.") : "Your Home screen is ready. Pick a ready-made plan or build your own whenever you like."}</p>
-            ${plan.map(t => `<div class="ob-plan"><span class="ob-plan-dot">${this.icon("check")}</span><span>${this.esc(t.name)}</span></div>`).join("")}
-            ${ideas.length ? `<p class="ob-ideas">Other plans that may fit you: ${ideas.map(t => this.esc(t.name)).join(", ")}. Find them any time under <strong>Routines</strong>, then <strong>New routine</strong>.</p>` : ""}
+            <p class="ob-lead">${own ? "Here is a short start from your new routine." : "Here is a gentle start you can do right where you are."}</p>
+            <section class="ob-first card">
+              <div class="ob-first-head"><h2>Your first session</h2><span class="ob-first-time">${this.icon("clock")} About ${this.firstSessionMinutes(first)} min</span></div>
+              <ol>
+                ${first.map((it, i) => {
+                  const dose = this.doseText(Object.assign({}, it, { sets: 0 }));
+                  return `<li><span class="ob-first-num" aria-hidden="true">${i + 1}</span><span><strong>${this.esc(it.variant || this.ex(it.exId).name)}</strong><span class="ob-step-sub">${dose.charAt(0).toUpperCase() + dose.slice(1)}</span></span></li>`;
+                }).join("")}
+              </ol>
+              ${gear ? `<p class="ob-first-gear">You will need ${gear}.</p>` : ""}
+            </section>
+            <p class="ob-ideas">Waiting for you on Home: ${names}. You can change ${plan.length === 1 ? "it" : "them"} any time.</p>
           </div>
-          <div class="ob-foot"><button class="btn big grad ob-next ob-glow" id="ob-finish">Start using MoveWell</button></div>
+          <div class="ob-foot"><button class="btn big grad ob-next" id="ob-start">${this.icon("play")} Start my first session</button><button class="btn big secondary ob-look" id="ob-finish">Look around first</button></div>
         `;
+        inner.querySelector("#ob-start").onclick = () => this.finishOnboarding(true);
         inner.querySelector("#ob-finish").onclick = () => this.finishOnboarding();
         bindHead(() => this.obGo("done", -1));
       }
       inner.scrollTop = 0;
-      try { localStorage.setItem(OB_DRAFT_KEY, JSON.stringify({ d, step: n })); } catch (e) { /* private mode: nothing to keep */ }
+      // the welcome and install screens have no answers to keep
+      if (n !== "hello" && n !== "install") try { localStorage.setItem(OB_DRAFT_KEY, JSON.stringify({ d, step: n })); } catch (e) { /* private mode: nothing to keep */ }
       // move focus to the new heading so VoiceOver announces each step
       const h = inner.querySelector("h1");
       if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
     },
-    finishOnboarding() {
+    // ---------- the short first session offered on the last onboarding step ----------
+    // Three exercises, one set each, from the routine we picked. Only gentle or moderate ones that need
+    // nothing more than ordinary furniture, so it can be done on the spot. srcIdx points back at the routine.
+    FIRST_GEAR: { none: "", chair: "a chair", wall: "a wall", doorway: "a doorway", towel: "a towel", table: "a table" },
+    firstSessionItems(t) {
+      const usable = (tpl, level) => this.routineFromTemplate(tpl).items.map((it, i) => Object.assign(it, { sets: 1, srcIdx: i })).filter(it => {
+        const ex = this.ex(it.exId);
+        return !it.groupId && (ex.level || 1) === level && this.itemSeconds(it) <= 130 &&
+          (ex.equipment || []).some(e => e in this.FIRST_GEAR);
+      });
+      const picked = usable(t, 1).concat(usable(t, 2)).slice(0, 3).sort((a, b) => a.srcIdx - b.srcIdx);
+      // gym and cardio routines may not have three of these. Fill in from the gentle routine, but never for
+      // someone who came with a sore area or after surgery: they only get what is in their own routine.
+      const sore = (t.conditions || []).some(c => c !== "general");
+      if (!picked.length || (picked.length < 3 && !sore)) {
+        const gentle = window.TEMPLATES.find(x => x.id === "tpl-gentle-full");
+        usable(gentle, 1).forEach(it => {
+          if (picked.length < 3 && !picked.some(p => p.exId === it.exId)) picked.push(Object.assign(it, { srcIdx: -1 }));
+        });
+      }
+      return picked;
+    },
+    itemSeconds(it) {
+      const per = it.timeSec > 0 ? it.timeSec : it.hold > 0 ? it.hold * Math.max(1, it.reps || 1) : (it.reps || 10) * 4;
+      return per * (it.perSide ? 2 : 1);
+    },
+    FIRST_REST: 30, // seconds between exercises in the first session
+    firstSessionMinutes(items) {
+      const sec = items.reduce((sum, it) => sum + this.itemSeconds(it) + (it.perSide ? 30 : 15), 0) + this.FIRST_REST * (items.length - 1);
+      return Math.max(1, Math.round(sec / 60));
+    },
+    firstSessionGear(items) {
+      const need = [];
+      items.forEach(it => {
+        const eq = this.ex(it.exId).equipment;
+        if (eq.includes("none") || eq.some(e => need.includes(this.FIRST_GEAR[e]))) return;
+        need.push(this.FIRST_GEAR[eq.find(e => e in this.FIRST_GEAR)]);
+      });
+      return need.length < 2 ? need.join("") : need.slice(0, -1).join(", ") + " and " + need[need.length - 1];
+    },
+    // startNow: go straight into the short first session instead of Home
+    finishOnboarding(startNow) {
       if (this.state.onboarded) return; // guard against double-taps
       const d = this._obData;
       const p = this.state.profile;
@@ -1290,8 +1385,9 @@
       p.textSize = d.textSize;
       p.theme = d.theme;
       // add the starter routines shown on the last onboarding step
-      const added = new Set();
-      this.obPlannedTemplates().forEach(t => { added.add(t.id); this.state.routines.push(this.routineFromTemplate(t)); });
+      const plan = this.obPlannedTemplates();
+      const starters = plan.map(t => this.routineFromTemplate(t));
+      this.state.routines.push(...starters);
       p.suggested = this.obSuggestedTemplates().map(t => t.id);
       try { localStorage.removeItem(OB_DRAFT_KEY); } catch (e) { /* ignore */ }
       this.state.onboarded = true;
@@ -1299,10 +1395,7 @@
       this.save(); this.applyAppearance();
       document.getElementById("onboard").classList.remove("open");
       this.showPage("home");
-      // offer the tour instead of forcing it
-      setTimeout(() => this.confirm("Want a quick look around?", "A short tour shows you where things are. You can skip it, and find it again in Settings.",
-        () => this.startTour(), "Show me around",
-        () => { this.state.toured = true; this.save(); }, "Not now", true), 900);
+      if (startNow) this.startFirstSession(starters[0], this.firstSessionItems(plan[0]));
     },
     templateItem(entry) {
       const o = typeof entry === "string" ? { id: entry } : entry;

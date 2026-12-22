@@ -1,5 +1,5 @@
 // MoveWell guided tour: spotlight walkthrough of the app's main features.
-// Runs once after onboarding, skippable any time, replayable from Settings.
+// Started from Settings, skippable any time.
 (function () {
 
   // Each step: target selector, title, text, and an optional page to show first.

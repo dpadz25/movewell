@@ -41,6 +41,8 @@ window.ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4"/>',
   moon: '<path d="M20 13.5A8.3 8.3 0 1 1 10.5 4 6.6 6.6 0 0 0 20 13.5z" stroke-linejoin="round"/>',
   calendar: '<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  share: '<path d="M12 15V4M8 7.5 12 3.5l4 4"/><path d="M7 11H5.5v9h13v-9H17"/>',
+  addSquare: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4M9.5 2.5h5M12 2.5v3.5"/>',
   sparkle: '<path d="M12 3.5 13.9 9.6 20 11.5l-6.1 1.9L12 19.5l-1.9-6.1L4 11.5l6.1-1.9z" stroke-linejoin="round"/><path d="M18.5 3.5v3M17 5h3"/>',
