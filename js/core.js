@@ -89,7 +89,13 @@
       });
     },
     save() {
-      localStorage.setItem(STORE_KEY, JSON.stringify(this.state));
+      // some browsers block saving (private windows, links opened inside other apps). The app
+      // still has to work, so carry on and let Home explain it instead of stopping mid-tap.
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(this.state));
+        this._saveFailed = false;
+      } catch (e) { this._saveFailed = true; }
+      return !this._saveFailed;
     },
     // saves a backup file and remembers when, so the Home reminder knows
     downloadBackup() {
@@ -105,6 +111,11 @@
     // one gentle notice at a time on Home: the safety note first, then a backup reminder
     homeNotice() {
       const s = this.state;
+      if (this._saveFailed) return `
+        <section class="home-notice card" id="home-nosave">
+          <h2>Your progress is not being saved</h2>
+          <p>This browser is not letting MoveWell save anything. Try opening the link in Safari or Chrome, and not in a private window.</p>
+        </section>`;
       if (!s.safetyAck) return `
         <section class="home-notice card" id="home-safety">
           <h2>A quick safety note</h2>
@@ -311,6 +322,10 @@
         if (!e.isTrusted || !e.target.closest) return; // skip our own hidden switch and scripted clicks
         const t = e.target.closest(TAPPABLE);
         if (!t || t.disabled || t.closest(".mw-haptic")) return;
+        // never buzz for typing boxes or menus: on iPhone the buzz moves focus to a hidden
+        // switch, which would pull the cursor out of the box so nothing could be typed
+        const field = t.matches("label") ? t.control : t;
+        if (field && field.matches("select, textarea, input:not([type=checkbox]):not([type=radio])")) return;
         this.haptic();
       }, true);
     },
@@ -912,7 +927,9 @@
               if (!Array.isArray(this.state.customExercises)) this.state.customExercises = [];
               (this.state.routines || []).forEach(r => this.renameOldVersions((r.items || []).concat(r.warmupItems || [])));
               this.syncCustomExercises();
-              this.save(); this.applyAppearance(); this.closeModal(); this.refresh();
+              // load() brings older backups up to date, so their routines show on Home right away
+              if (this.save()) this.load();
+              this.applyAppearance(); this.closeModal(); this.refresh();
               this.toast("Backup restored");
             }, "Import");
           } catch (err) { this.toast("That file doesn't look like a MoveWell backup."); }
@@ -928,6 +945,7 @@
       body.querySelector("#set-reset").onclick = () => {
         this.confirm("Erase everything?", "This deletes your profile, routines, custom exercises, and all history from this device. This cannot be undone.", () => {
           localStorage.removeItem(STORE_KEY);
+          this.clearSavedSession(); // a half-finished workout is part of "everything"
           location.reload();
         }, "Erase All");
       };

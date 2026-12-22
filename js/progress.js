@@ -102,8 +102,21 @@
     Object.values(this.charts).forEach(c => { try { c.destroy(); } catch (e) {} });
     this.charts = {};
 
+    // the chart library comes from the internet; without it, say so and keep the rest of the page working
+    const makeChart = (id, config) => {
+      const canvas = document.getElementById(id);
+      if (window.Chart) return new Chart(canvas, config);
+      if (canvas) {
+        const note = document.createElement("p");
+        note.className = "set-small";
+        note.textContent = "This chart could not load. Check your internet connection and open the app again.";
+        canvas.parentNode.replaceChildren(note);
+      }
+      return null;
+    };
+
     if (weightLogs.length) {
-      this.charts.weight = new Chart(document.getElementById("chart-weight"), {
+      this.charts.weight = makeChart("chart-weight", {
         type: "line",
         data: {
           labels: weightLogs.map(w => this.fmtDate(w.date)),
@@ -134,7 +147,7 @@
         count: logs.filter(l => { const d = new Date(l.date); return d >= start && d < end; }).length
       });
     }
-    this.charts.weeks = new Chart(document.getElementById("chart-weeks"), {
+    this.charts.weeks = makeChart("chart-weeks", {
       type: "bar",
       data: { labels: weeks.map(w => w.label), datasets: [{ data: weeks.map(w => w.count), backgroundColor: accent, borderRadius: 6 }] },
       options: {
@@ -147,7 +160,7 @@
     // feel + pain trend (last 20 sessions)
     const trendLogs = logs.filter(l => l.feel != null || l.pain != null).slice(-20);
     if (trendLogs.length) {
-      this.charts.feel = new Chart(document.getElementById("chart-feel"), {
+      this.charts.feel = makeChart("chart-feel", {
         type: "line",
         data: {
           labels: trendLogs.map(l => this.fmtDate(l.date)),
@@ -191,7 +204,7 @@
         }];
         if (hasWeight) datasets.push({ label: "Top weight (lbs)", data: points.map(p => p.maxW), borderColor: blue, backgroundColor: blue, tension: 0.35 });
         if (this.charts.ex) { try { this.charts.ex.destroy(); } catch (e) {} }
-        this.charts.ex = new Chart(document.getElementById("chart-ex"), {
+        this.charts.ex = makeChart("chart-ex", {
           type: "line",
           data: { labels: points.map(p => p.date), datasets },
           options: {
