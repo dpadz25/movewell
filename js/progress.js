@@ -228,19 +228,24 @@
     const latest = {}, prev = {};
     all.forEach(b => { if (latest[b.region]) prev[b.region] = latest[b.region]; latest[b.region] = b; });
     const zones = [...new Set(recent.map(b => b.region))];
-    const inView = (v, z) => this.bmParts(v).some(p => p.zone === z);
+    const inView = (v, z) => this.bmParts(v).some(p => p.zone === z || this.bmNoSide(p.zone) === z || (!p.side && p.zone === this.bmNoSide(z)));
     if (!this._pgView) this._pgView = zones.some(z => inView("front", z)) ? "front" : "back";
     const view = this._pgView, front = view === "front";
     // one orange ramp that changes in lightness, so it still reads for color-blind eyes
     const ramp = (n) => n <= 0 ? null : n <= 3 ? "#F4C79A" : n <= 6 ? "#E08A45" : "#A9461C";
     const colors = {};
-    zones.forEach(z => { const c = ramp(latest[z].pain); if (c) colors[z] = c; });
+    // oldest first, so the newest note wins where a whole-area note and a left or right one overlap
+    const byDate = zones.slice().sort((a, b) => new Date(latest[a].date) - new Date(latest[b].date));
+    byDate.forEach(z => { const c = ramp(latest[z].pain); (this.bmNoSide(z) === z ? [z, z + "-left", z + "-right"] : [z]).forEach(k => { colors[k] = c; }); });
+    const shown = new Set();
+    const badges = byDate.slice().reverse().filter(z => {
+      const whole = this.bmNoSide(z), hidden = z === whole ? shown.has(z + "-left") || shown.has(z + "-right") : shown.has(whole);
+      if (!hidden) shown.add(z);
+      return !hidden;
+    });
     const [VW, VH] = this.BM_VIEWBOX;
-    const marks = zones.filter(z => inView(view, z)).map(z => {
-      const c = this.bmCenter(view, z);
-      const side = c.key.endsWith("_a") ? "a" : "b";
-      return `<span class="pg-bm-badge ${side}" style="left:${(c.x / VW * 100).toFixed(2)}%;top:${(c.y / VH * 100).toFixed(2)}%">${latest[z].pain}</span>`;
-    }).join("");
+    const marks = badges.flatMap(z => this.bmCenters(view, z).map(c =>
+      `<span class="pg-bm-badge ${c.side}" style="left:${(c.x / VW * 100).toFixed(2)}%;top:${(c.y / VH * 100).toFixed(2)}%">${latest[z].pain}</span>`)).join("");
     const rows = zones.slice().sort((a, b) => latest[b].pain - latest[a].pain).slice(0, 6).map(z => {
       const l = latest[z], p = prev[z];
       let tag = "", tc = "", trend = "First note this month";
@@ -254,6 +259,7 @@
         <div class="pg-pain ${l.pain <= 3 ? "lo" : l.pain <= 6 ? "mid" : "hi"}">${l.pain}</div>
         <div class="pg-row-info">
           <div class="home-row-name">${this.esc(l.label || z)}</div>
+          ${this.noteDetail(l) ? `<div class="pg-row-detail">${this.esc(this.noteDetail(l))}</div>` : ""}
           <div class="home-row-meta">${this.esc(trend)}</div>
         </div>
         ${tag ? `<span class="pg-trend ${tc}">${tag}</span>` : ""}

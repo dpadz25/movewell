@@ -1,16 +1,15 @@
 // MoveWell 3D body: draws the muscle model with plain WebGL, no library.
 // Two places use it: the muscles card on an exercise, and the body map (see the App part at the end).
 // Anatomy: BodyParts3D, (c) The Database Center for Life Science, CC Attribution 4.0 International.
-// Simplified and recolored for MoveWell. The lats and front belly muscles were shaped by hand.
+// Simplified and recolored for MoveWell. The lats, front belly and QL muscles were shaped by hand.
 (function () {
-  // muscles that sit under others. They glow through when seen from the side listed here.
-  const DEEP = {
-    chest_deep: [0, 1], rhomboids: [0, -1], cuff: [0, -1], hip_rot: [0, -1], hip_flex: [0, 1], erectors: [0, -1],
-    neck_back: [0, -1], brachialis: [0, 1], soleus: [0, -1], glute_med: [0, -1], teres: [0, -1], ql: [0, -1]
-  };
+  // Muscles that sit under others glow through when seen from their own side. This is the angle, in
+  // radians from the front toward the side the muscle is on: 0 front, 1.57 side, 3.14 back.
+  const DEEP = { chest_deep: 0, scalenes: 1.1, lev_scap: 2.6, subocc: 3.14, neck_back: 3.14, neck_front: 0.3, supraspin: 3.14, infraspin: 3.14, subscap: 0, teres: 3.14,
+    rhomboids: 3.14, ql: 2.9, erectors: 3.14, hip_flex: 0, piriformis: 3.14, hip_rot: 3.14, glute_min: 2.2, glute_med: 2.2, soleus: 3.14, tib_post: 3.14, popliteus: 3.14, brachialis: 0 };
   const VS = `#version 300 es
   layout(location=0) in vec3 p; layout(location=1) in vec2 o; layout(location=2) in vec2 f; layout(location=3) in vec2 a; layout(location=4) in float z;
-  uniform vec4 zones[48]; uniform mat4 mvp; uniform mat4 mv; uniform float sc;
+  uniform vec4 zones[64]; uniform mat4 mvp; uniform mat4 mv; uniform float sc;
   out vec3 vn; out vec3 vp; out vec2 vf; out vec2 va; out vec4 vz; flat out float zid;
   void main() {
     vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y));
@@ -60,7 +59,7 @@
 
   const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
-  const COLORS = { rest: "#C4A99B", skin: "#D3C4B6", bone: "#E9E1D0", tendon: "#EDE3D3", work: "#B8321F", soft: "#D58F7C" };
+  const COLORS = { rest: "#C4A99B", skin: "#D3C4B6", bone: "#E9E1D0", tendon: "#EDE3D3", work: "#B8321F", soft: "#D58F7C", near: "#CE9C86" };
 
   function create(canvas, buf, opts) {
     opts = opts || {};
@@ -70,11 +69,11 @@
     const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl)));
     const vb = new Uint8Array(buf, 8 + hl, H.vb), ib = new Uint8Array(buf, 8 + hl + H.vb, H.ib);
     H.g.forEach((g, i) => { g.id = i + 1; g.skin = g.k.startsWith("skin"); g.muscle = !g.skin && g.k !== "bone" && g.k !== "intercost" && g.k !== "itb"; });
-    const S = { work: new Set(), focus: null, yaw: 0, tilt: 0.04, zoom: 1, cx: 0, cy: 0.86, goal: null, colors: Object.assign({}, COLORS, opts.colors) };
+    const S = { work: new Set(), focus: null, near: new Set(), yaw: 0, tilt: 0.04, zoom: 1, cx: 0, cy: 0.86, goal: null, colors: Object.assign({}, COLORS, opts.colors) };
     // which body map area each point belongs to (0 is none). The app supplies the rule.
     const zoneOf = new Uint8Array(vb.length / 16), pos = new Int16Array(buf.slice(8 + hl, 8 + hl + H.vb));
     if (opts.zone) H.g.forEach(g => { for (let i = g.v; i < g.v + g.nv; i++) zoneOf[i] = opts.zone(g, pos[i * 8] * H.scale, pos[i * 8 + 1] * H.scale, pos[i * 8 + 2] * H.scale); });
-    const zoneCol = new Float32Array(48 * 4);
+    const zoneCol = new Float32Array(64 * 4);
     let P, Q, vao, raf = 0, lost = false;
 
     function program(fs) {
@@ -120,7 +119,8 @@
       mv[12] = rot[0] * X + rot[4] * Y; mv[13] = rot[1] * X + rot[5] * Y; mv[14] = rot[2] * X + rot[6] * Y - dist;
       return { mv, mvp: mul(pr, mv) };
     }
-    const on = g => S.work.has(g.k);
+    // a muscle can be named on its own ("ql", both sides) or with a side ("ql|l")
+    const named = (set, g) => set.has(g.k) || set.has(g.k + "|" + g.s), on = g => named(S.work, g);
     function draw() {
       raf = 0;
       if (lost || !canvas.width) return;
@@ -131,8 +131,8 @@
       gl.useProgram(P.p); const u = P.u;
       gl.uniformMatrix4fv(u.mvp, false, M.mvp); gl.uniformMatrix4fv(u.mv, false, M.mv); gl.uniform1f(u.sc, H.scale); gl.uniform4fv(u["zones[0]"], zoneCol);
       const paint = (g, i, alpha, lift) => {
-        const w = on(g), soft = w && S.focus && S.focus !== g.k;
-        gl.uniform3fv(u.base, hex(g.skin ? C.skin : g.k === "bone" ? C.bone : w ? (soft ? C.soft : C.work) : C.rest));
+        const w = on(g), soft = w && S.focus && !S.focus.has(g.k);
+        gl.uniform3fv(u.base, hex(g.skin ? C.skin : g.k === "bone" ? C.bone : w ? (soft ? C.soft : C.work) : named(S.near, g) ? C.near : C.rest));
         gl.uniform3fv(u.tendon, hex(C.tendon));
         gl.uniform1f(u.fibre, g.muscle || g.k === "itb" ? 1 : g.k === "intercost" ? 0.6 : 0);
         gl.uniform1f(u.glow, w && !soft ? 1 : 0); gl.uniform1f(u.alpha, alpha); gl.uniform1f(u.lift, lift);
@@ -140,9 +140,9 @@
       };
       H.g.forEach((g, i) => paint(g, i, 1, on(g) ? 0.25 : 0));
       // muscles hidden under others show through, but only from the side they lie on
-      const deep = H.g.map((g, i) => [g, i]).filter(([g]) => on(g) && DEEP[g.k]);
+      const deep = H.g.map((g, i) => [g, i]).filter(([g]) => on(g) && g.k in DEEP);
       deep.forEach(([g, i]) => {
-        const d = DEEP[g.k], face = d[0] * Math.sin(S.yaw) * -1 + d[1] * Math.cos(S.yaw);
+        const face = Math.cos(S.yaw - (g.s === "l" ? -1 : 1) * DEEP[g.k]);
         const a = Math.max(0, Math.min(1, (face + 0.15) / 0.5)) * 0.72;
         if (a <= 0.01) return;
         gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -227,21 +227,30 @@
       canvas, groups: H.g, state: S, draw, go, resize, pick,
       // colors for body map areas: { areaNumber: ["#hex", strength 0 to 1] }
       paintZones(map) { zoneCol.fill(0); Object.entries(map).forEach(([i, [h, a]]) => zoneCol.set([...hex(h).map(c => c * a), a], i * 4)); ask(); },
-      show(keys) { S.work = new Set(keys); S.focus = null; ask(); },
-      focus(key) { S.focus = key; ask(); },
+      show(keys, near) { S.work = new Set(keys); S.near = new Set(near || []); S.focus = null; ask(); },
+      focus(keys) { S.focus = keys ? new Set(keys) : null; ask(); },
       // the box around some muscles, used to move the view to them
-      box(keys) {
-        const L = H.g.filter(g => keys.includes(g.k)); if (!L.length) return null;
+      box(keys, side) {
+        const L = H.g.filter(g => keys.includes(g.k) && (!side || g.s === side)); if (!L.length) return null;
         return { lo: [0, 1, 2].map(i => Math.min(...L.map(g => g.lo[i]))), hi: [0, 1, 2].map(i => Math.max(...L.map(g => g.hi[i]))) };
+      },
+      // the box around some body map areas
+      zoneBox(ids) {
+        const lo = [9, 9, 9], hi = [-9, -9, -9];
+        zoneOf.forEach((z, i) => { if (ids.includes(z)) for (let a = 0; a < 3; a++) { const v = pos[i * 8 + a] * H.scale; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; } });
+        return hi[0] < lo[0] ? null : { lo, hi };
       }
     };
   }
   // ==================== in the app ====================
-  const MODEL = "models/body-1.bin.gz"; // give the file a new number if the model ever changes
-  const M = window.BODY_MUSCLES;
+  const MODEL = "models/body-2.bin.gz"; // give the file a new number if the model ever changes
+  const M = window.BODY_MUSCLES, GROUPS = window.BODY_GROUPS;
+  // "rotator cuff" is several pieces in the model
+  const pieces = keys => keys.flatMap(k => GROUPS[k] || [k]);
   // the direction that shows each muscle best, in radians: 0 front, about 3.14 back
   const FACE = { chest: 0, chest_deep: 0, delt_front: 0, biceps: 0, brachialis: 0, forearm_flex: 0, abs: 0, obliques: 0.5, quads: 0, hip_flex: 0,
-    adductors: 0, sartorius: 0, shin: 0, neck_front: 0, serratus: 0.9, skin_hand: 0, skin_foot: 0.5, delt_side: 0.6, glute_med: 2.2, fibularis: 1.57 };
+    adductors: 0, thigh_inner: 0, gracilis: 0, sartorius: 0, itb: 1.57, shin: 0, neck_sides: 0, neck_front: 0, scm: 0.6, scalenes: 1.1, lev_scap: 2.6, subscap: 0.3, serratus: 0.9,
+    skin_hand: 0, skin_foot: 0.5, delt_side: 0.6, hip_side: 2.2, glute_med: 2.2, glute_min: 2.2, tfl: 0.8, fibularis: 1.57 };
   function bestYaw(keys) {
     let x = 0, y = 0;
     keys.forEach(k => { const f = k in FACE ? FACE[k] : Math.PI; x += Math.sin(f); y += Math.cos(f); });
@@ -290,12 +299,12 @@
   };
   App.bindMusclesCard = function (root, ex) {
     const card = root.querySelector("#b3-card"); if (!card) return;
-    const $ = s => card.querySelector(s), keys = window.musclesFor(ex.muscles), all = keys.length > 20;
+    const $ = s => card.querySelector(s), keys = window.musclesFor(ex.muscles), all = keys.length > 20, groupOf = k => keys.find(x => (GROUPS[x] || []).includes(k)) || k;
     let b = null, focus = null;
     $("#b3-hint").textContent = all ? "This one works your whole body." : "Shown in red. Tap a name to see it up close.";
     const marks = y => card.querySelectorAll("#b3-views button").forEach(x => { const on = nearYaw(+x.dataset.y, y); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
     const aim = (ks, now) => {
-      const to = { zoom: 1, cy: 0.86, yaw: bestYaw(ks) }, box = b.box(ks), c = b.canvas;
+      const to = { zoom: 1, cy: 0.86, yaw: bestYaw(ks) }, box = b.box(pieces(ks)), c = b.canvas;
       const h = (box.hi[1] - box.lo[1]) / 2 + 0.13, w = Math.max(box.hi[0], -box.lo[0]) + 0.06;
       const z = Math.min(2.6, 0.93 / h, 0.93 * (c.clientWidth / c.clientHeight || 1) / w);
       if (z > 1.12) { to.zoom = z; to.cy = (box.hi[1] + box.lo[1]) / 2; }
@@ -309,33 +318,39 @@
       $("#b3-chips").innerHTML = all ? "" : keys.map(k => `<button data-k="${k}" class="${k === focus ? "on" : ""}" aria-pressed="${k === focus}">${App.esc(M[k][0])}</button>`).join("");
       $("#b3-chips").querySelectorAll("button").forEach(x => x.onclick = () => {
         focus = focus === x.dataset.k ? null : x.dataset.k; chips(); tell(focus);
-        if (b) { b.focus(focus); aim(focus ? [focus] : keys); }
+        if (b) { b.focus(focus && pieces([focus])); aim(focus ? [focus] : keys); }
       });
     };
     chips(); marks(bestYaw(keys));
     body("exercise", { onPick: hit => bodies.exercise.onPick(hit), onTurn: y => bodies.exercise.onTurn(y) }).then(x => {
       if (!card.isConnected) return; // they left before it loaded
       b = x; b.onTurn = marks;
-      b.onPick = hit => { const k = hit && hit.group.k; if (!M[k]) return; if (!all && keys.includes(k)) { focus = k; b.focus(k); chips(); } tell(k); };
+      b.onPick = hit => { const k = hit && groupOf(hit.group.k); if (!M[k]) return; if (!all && keys.includes(k)) { focus = k; b.focus(pieces([k])); chips(); } tell(k); };
       b.canvas.setAttribute("aria-label", "3D body showing: " + (all ? "whole body" : keys.map(k => M[k][0]).join(", ")));
-      place(b, $("#b3-slot")); b.show(keys); aim(keys, true);
+      place(b, $("#b3-slot")); b.show(pieces(keys)); aim(keys, true);
       card.querySelectorAll("#b3-views button").forEach(v => v.onclick = () => { b.go({ yaw: +v.dataset.y }); marks(+v.dataset.y); });
     }).catch(() => { card.remove(); });
   };
 
   // ---------- body map ----------
-  // Every tappable area keeps the same name, side and saved key as the flat map (App.bmParts),
-  // so pain notes written before and after this change belong together.
+  // Every tappable area keeps the same name and saved key as the flat map (App.bmParts), so pain
+  // notes written before and after a change here belong together. The neck, chest, belly and back
+  // have a left, a right, and a strip down the middle.
   let areas = null;
-  const areaList = () => areas || (areas = ["front", "back"].flatMap(v => App.bmParts(v).map(p => Object.assign({ view: v }, p))));
+  const areaList = () => areas || (areas = ["front", "back"].flatMap(v => App.bmParts(v).flatMap(p =>
+    App.bmIsSplit(p.base) ? ["left", "right", ""].map(s => App.bmSpot(v, p.base, s)) : [App.bmSpot(v, p.base, p.side)])));
   const BASE = {
     chest: ["front", "chest"], chest_deep: ["front", "chest"], serratus: ["front", "chest"], abs: ["front", "belly"], obliques: ["front", "belly"],
-    delt_front: ["front", "shoulder"], delt_side: ["front", "shoulder"], delt_rear: ["back", "shoulder"], cuff: ["back", "shoulder"], teres: ["back", "shoulder"],
+    delt_front: ["front", "shoulder"], delt_side: ["front", "shoulder"], delt_rear: ["back", "shoulder"], teres: ["back", "shoulder"],
+    supraspin: ["back", "shoulder"], infraspin: ["back", "shoulder"], subscap: ["back", "shoulder"],
     biceps: ["front", "upperarm"], brachialis: ["front", "upperarm"], triceps: ["back", "upperarm"], forearm_flex: ["front", "forearm"], forearm_ext: ["back", "forearm"],
-    skin_hand: ["front", "hand"], neck_front: ["front", "neck"], neck_back: ["back", "neck"], trap_up: ["back", "neck"],
-    trap_mid: ["back", "chest"], trap_low: ["back", "chest"], rhomboids: ["back", "chest"], lats: ["back", "chest"], erectors: ["back", "chest"],
-    glute_max: ["back", "hip"], glute_med: ["back", "hip"], hip_rot: ["back", "hip"], hip_flex: ["front", "hip"], quads: ["front", "thigh"], sartorius: ["front", "thigh"],
-    adductors: ["front", "thigh"], itb: ["front", "thigh"], hams: ["back", "thigh"], calf: ["back", "lowerleg"], soleus: ["back", "lowerleg"],
+    skin_hand: ["front", "hand"], neck_front: ["front", "neck"], scm: ["front", "neck"], scalenes: ["front", "neck"],
+    neck_back: ["back", "neck"], subocc: ["back", "neck"], lev_scap: ["back", "neck"], trap_up: ["back", "neck"],
+    trap_mid: ["back", "chest"], trap_low: ["back", "chest"], rhomboids: ["back", "chest"], lats: ["back", "chest"], erectors: ["back", "chest"], ql: ["back", "belly"],
+    glute_max: ["back", "hip"], glute_med: ["back", "hip"], glute_min: ["back", "hip"], piriformis: ["back", "hip"], hip_rot: ["back", "hip"],
+    hip_flex: ["front", "hip"], tfl: ["front", "hip"], quads: ["front", "thigh"], sartorius: ["front", "thigh"], itb: ["front", "thigh"],
+    adductors: ["front", "inner"], gracilis: ["front", "inner"], hams: ["back", "thigh"],
+    calf: ["back", "lowerleg"], soleus: ["back", "lowerleg"], tib_post: ["back", "lowerleg"], popliteus: ["back", "knee"],
     shin: ["front", "lowerleg"], fibularis: ["front", "lowerleg"], skin_foot: ["front", "foot"], skin_head: ["front", "head"]
   };
   // x: the person's left is positive. y: height in meters. z: front is positive.
@@ -343,35 +358,69 @@
     let [view, base] = BASE[g.k] || [z > 0 ? "front" : "back", ""];
     const ax = Math.abs(x);
     if (g.k === "itb" && ax < 0.03 && y > 0.8) base = "belly"; // the pale line down the middle of the belly
+    // the belly's side muscle wraps around the waist, so seen from behind it is the back
+    if (g.k === "obliques" && z < 0) { view = "back"; base = "chest"; }
     if (!base) base = y > 1.42 ? "neck" : ax > 0.17 ? (y > 1.29 ? "shoulder" : y > 1.13 ? "upperarm" : "forearm") : y > 1.16 ? "chest" : y > 1.0 ? "belly" : y > 0.8 ? "hip" : y > 0.12 ? "lowerleg" : "foot";
     if (view === "back" && base === "chest" && y < 1.13) base = "belly"; // lower back
     if (view === "back" && base === "chest" && y > 1.425 && ax < 0.075) base = "neck";
+    if (view === "back" && ax < 0.03 && y > 0.8 && y < 0.95 && (base === "belly" || base === "hip")) base = "tail";
     if (base === "thigh" && y > 0.82) base = "hip";
     if (ax < 0.2 && y > 0.425 && y < 0.545 && g.k !== "skin_hand") { base = "knee"; view = z > (g.k === "bone" ? -0.03 : -0.02) ? "front" : "back"; }
     else if (base === "lowerleg" && y >= 0.545) base = "thigh";
-    const side = x > 0 ? "left" : "right", list = areaList();
-    return list.findIndex(p => p.view === view && p.base === base && (!p.side || p.side === side)) + 1;
+    const side = !App.bmHasSides(base) || (App.bmIsSplit(base) && ax < 0.02) ? "" : x > 0 ? "left" : "right";
+    return areaList().findIndex(p => p.view === view && p.base === base && p.side === side) + 1;
   }
   const cssHex = (n, fallback) => { const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback; };
 
-  // Puts the 3D body in place of the flat map. onPick gets the same details a flat map part carries.
+  // the angle that shows an area best once it is picked, measured like DEEP
+  const SPOT_FACE = { "front:neck": 0.8, "back:neck": 2.6, "front:shoulder": 0.9, "back:shoulder": 2.6, "back:belly": 2.85, "back:hip": 2.6, "front:hip": 0.5, "front:inner": -0.15,
+    "front:lowerleg": 0.5, "front:foot": 0.5, "back:chest": 3, "front:chest": 0.2, "front:belly": 0.3, "front:head": 0, "back:tail": 3.14 };
+  const MUSCLE_FACE = Object.assign({}, FACE, DEEP, { trap_up: 2.8, chest: 0.2, chest_deep: 0.2, serratus: 1.1, delt_front: 0.3, delt_side: 1.2, delt_rear: 2.6, supraspin: 2.8, infraspin: 3,
+    subscap: 0.3, teres: 2.8, lats: 2.7, ql: 2.85, obliques: 1.2, glute_max: 2.9, piriformis: 2.95, hip_rot: 2.95, quads: 0.2, adductors: -0.15, gracilis: -0.5, soleus: 2.8, shin: 0.5, triceps: 2.8, forearm_ext: 2.8 });
+
+  // Puts the 3D body in place of the flat map. opts.spot is the picked place (from App.bmSpot, plus
+  // an optional muscle): the view moves in on it. onPick gets a place and the muscle under the finger.
   App.mountBodyMap = function (slot, opts) {
     body("map", { zone: areaAt, onPick: h => bodies.map.onPick(h), onTurn: y => bodies.map.onTurn(y) }).then(b => {
       if (!slot.isConnected) return;
-      const list = areaList(), paint = {};
-      list.forEach((p, i) => {
-        if (opts.sel && (opts.sel === p.zone + "|" + p.label || opts.sel === p.zone)) paint[i + 1] = [cssHex("--accent", "#3D7548"), 0.86];
-        else if (opts.hurt.has(p.zone)) paint[i + 1] = ["#E08A45", 0.72];
-      });
-      b.onPick = hit => { const p = hit && list[hit.zone - 1]; if (p) opts.onPick(p); };
-      b.onTurn = y => opts.onTurn(nearYaw(y, 0) ? "front" : nearYaw(y, Math.PI) ? "back" : "");
-      b.canvas.setAttribute("aria-label", "3D body map. To choose from a written list instead, turn off Body map.");
+      const list = areaList(), paint = {}, z = opts.spot, c = b.canvas;
+      const sides = z && z.side ? [z.side[0]] : ["l", "r"], sided = ks => ks.flatMap(k => sides.map(s => k + "|" + s));
+      const mine = z ? list.map((p, i) => p.zone === z.zone && p.label === z.label || (!z.side && App.bmNoSide(p.zone) === z.zone && p.base === z.base) ? i + 1 : 0).filter(Boolean) : [];
+      if (!z) list.forEach((p, i) => { if (opts.hurt.has(p.zone)) paint[i + 1] = ["#E08A45", 0.72]; });
+      else if (!z.muscle) mine.forEach(i => { paint[i] = [cssHex("--accent", "#3D7548"), 0.6]; });
+      b.show(z && z.muscle ? sided([z.muscle]) : [], z ? sided(App.bmSpotMuscles(z).flat()) : []);
+      b.onPick = hit => {
+        let p = hit && list[hit.zone - 1]; if (!p) return;
+        // the neck has the same name front and back, so keep facing the way they were looking
+        if (p.base === "neck") p = App.bmSpot(Math.cos(b.state.yaw) < 0 ? "back" : "front", "neck", p.side);
+        opts.onPick(p, hit.group.k);
+      };
+      const viewOf = y => nearYaw(y, 0) ? "front" : nearYaw(y, Math.PI) ? "back" : Math.abs(Math.sin(y)) > 0.8 ? "side" : "";
+      b.onTurn = y => opts.onTurn(viewOf(y));
+      c.setAttribute("aria-label", (z ? "3D body, close up: " + z.label + (z.muscle ? ", " + M[z.muscle][0] : "") : "3D body map") + ". To choose from a written list instead, turn off Body map.");
       const first = !b.placed; b.placed = true;
       place(b, slot); b.paintZones(paint);
-      const yaw = opts.view === "back" ? Math.PI : 0;
-      if (first) b.go({ yaw }, true); else if (opts.turnTo) b.go({ yaw });
-      b.onTurn(opts.turnTo || first ? yaw : b.state.yaw);
-    }).catch(() => opts.onFail());
+
+      const toward = f => z && z.side ? (z.side === "left" ? -f : f) : Math.cos(f) < 0 ? Math.PI : 0;
+      const key = z ? z.view + z.zone + z.base + (z.muscle || "") : "", moved = key !== (b.spotKey || "");
+      b.spotKey = key;
+      let to = null;
+      if (z && (moved || first)) {
+        const B = b.zoneBox(mine), m = z.muscle && b.box([z.muscle], z.side && z.side[0]);
+        // a long muscle may run past the area. Show more of it, but stay close.
+        if (B && m) { B.lo[1] = Math.max(m.lo[1], Math.min(B.lo[1], m.hi[1]) - 0.08); B.hi[1] = Math.min(m.hi[1], B.hi[1] + 0.08); if (B.hi[1] - B.lo[1] < 0.12) { const y = (B.hi[1] + B.lo[1]) / 2; B.lo[1] = y - 0.06; B.hi[1] = y + 0.06; } }
+        if (B) {
+          const h = (B.hi[1] - B.lo[1]) / 2 + 0.05, w = (B.hi[0] - B.lo[0]) / 2 + 0.06;
+          const face = z.muscle ? MUSCLE_FACE[z.muscle] : SPOT_FACE[z.view + ":" + z.base];
+          to = { zoom: Math.min(5, 0.93 / h, 0.93 * (c.clientWidth / c.clientHeight || 1) / w), cx: (B.lo[0] + B.hi[0]) / 2 * 0.8, cy: (B.lo[1] + B.hi[1]) / 2,
+            yaw: toward(face === undefined ? (z.view === "back" ? 2.9 : 0.2) : face) };
+        }
+      } else if (!z && (moved || first || opts.turnTo)) to = { zoom: 1, cx: 0, cy: 0.86, yaw: opts.turnTo || first ? (opts.view === "back" ? Math.PI : 0) : Math.cos(b.state.yaw) < 0 ? Math.PI : 0 };
+      if (to) b.go(to, first);
+      b.onTurn(to ? to.yaw : b.state.yaw);
+      // the Front, Side and Back buttons. Side shows the side they picked.
+      opts.onReady(v => { const yaw = v === "back" ? Math.PI : v === "side" ? (z && z.side === "left" ? -1.5708 : 1.5708) : 0; b.go({ yaw }); b.onTurn(yaw); });
+    }).catch(e => { console.warn("3D body map:", e); opts.onFail(); });
   };
   App.bodyMapFailed = () => failed;
 })();

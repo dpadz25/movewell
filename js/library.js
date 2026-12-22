@@ -1,14 +1,16 @@
 // MoveWell exercise library: browse, search, filter, exercise detail, custom exercise builder
 (function () {
-  App._lib = { q: "", region: "", type: "", equip: "", level: 0 };
+  App._lib = { q: "", region: "", muscle: "", type: "", equip: "", level: 0 };
 
   App.filteredExercises = function () {
     const f = this._lib;
     const q = f.q.toLowerCase();
+    // a picked muscle narrows the list to the exercises that name it. With none, the whole area shows.
+    const own = f.muscle ? window.exercisesForMuscle(f.muscle) : [];
     return window.EXERCISES.filter(ex => {
       // yoga poses stay hidden (even from All and search) unless the Yoga type filter is on
       if (ex.type === "yoga" && f.type !== "yoga") return false;
-      if (f.region && ex.region !== f.region) return false;
+      if (own.length ? !own.includes(ex) : f.region && ex.region !== f.region) return false;
       if (f.type && ex.type !== f.type) return false;
       if (f.equip) {
         // an exercise also matches when one of its versions uses that equipment
@@ -92,9 +94,11 @@
 
   // body areas that come in a left and a right
   const PAIRED = ["shoulder", "arms", "elbow", "wrist", "hip", "knee", "ankle-foot"];
+  // these can be narrowed to a side, but "the middle or both" is a fine answer too
+  const SPLIT = ["neck", "chest", "upper-back", "lower-back", "core"];
   const LEVELS = { 1: "Gentle", 2: "Moderate", 3: "Advanced" };
   const COMMON_EQUIP = ["none", "band", "dumbbell", "chair", "wall", "towel", "machine", "barbell"];
-  const DEFAULT_LIB = () => ({ q: "", region: "", type: "", equip: "", level: 0 });
+  const DEFAULT_LIB = () => ({ q: "", region: "", muscle: "", type: "", equip: "", level: 0 });
 
   // what the "Selected" bar and "Log how it feels" use: a side-aware zone key and a label
   App.libSelection = function () {
@@ -104,16 +108,63 @@
     const r = this.region(f.region);
     const paired = PAIRED.includes(f.region);
     if (paired && !u.side) return { region: f.region, zone: null, label: r.name, needSide: true };
-    if (paired && u.side !== "both") {
+    if ((paired || SPLIT.includes(f.region)) && u.side && u.side !== "both") {
       const side = u.side === "left" ? "Left" : "Right";
       return { region: f.region, zone: f.region + "-" + u.side, label: side + " " + r.name };
     }
     return { region: f.region, zone: f.region, label: (paired ? "Both sides, " : "") + r.name };
   };
 
+  const muscleName = k => window.BODY_MUSCLES[k][0];
+  // "Left back of thigh" already says it, so do not repeat "Back of thigh" beside it
+  const repeats = (label, k) => label.toLowerCase().endsWith(muscleName(k).toLowerCase());
+  // the "Pick the exact muscle" list for the area that is selected, on the map or from the list
+  App.muscleListHtml = function () {
+    const u = this._libUi, f = this._lib, z = u.zone, onMap = u.mapOn;
+    if (!f.region || (PAIRED.includes(f.region) && !z && !u.side)) return "";
+    const spots = onMap ? (z ? [[z.view, z.base]] : []) : this.bmRegionSpots(f.region);
+    const rows = [[], []], used = new Set();
+    spots.forEach(([view, base]) => this.bmSpotMuscles({ view, base }).forEach((keys, deep) => keys.forEach(k => {
+      if (used.has(k)) return;
+      used.add(k); rows[deep].push([k, view, base]);
+    })));
+    const near = onMap ? (z && this.bmNear(z) ? [this.bmNear(z)] : []) : spots.filter(([v, b]) => b === "tail");
+    if (!used.size && !near.length) return "";
+    const picked = z && z.muscle;
+    const btn = ([k, view, base]) => { const m = window.BODY_MUSCLES[k];
+      return `<button class="mus-btn ${picked === k ? "on" : ""}" data-mus="${k}" data-spot="${view}|${base}" aria-pressed="${picked === k}"><span>${this.esc(m[0])}</span><small>${this.esc(m[1])}</small></button>`; };
+    const group = (title, list) => list.length ? `<h4>${title}</h4><div class="mus-grid">${list.map(btn).join("")}</div>` : "";
+    return `
+      <div class="mus-list">
+        ${used.size ? `<h3>Pick the exact muscle</h3>
+        <button class="mus-btn mus-all ${picked ? "" : "on"}" data-mus="" aria-pressed="${!picked}"><span>All over, or not sure</span></button>` : ""}
+        ${group("Near the surface", rows[0])}${group("Deeper down", rows[1])}
+        ${near.length ? `<h4>Close by</h4><div class="mus-grid">${near.map(([v, b]) => { const s = this.bmSpot(v, b, ""), on = !!z && z.base === b;
+          return `<button class="mus-btn ${on ? "on" : ""}" data-near="${v}|${b}" aria-pressed="${on}"><span>${this.esc(s.label.replace(", both sides", ""))}</span></button>`; }).join("")}</div>` : ""}
+      </div>`;
+  };
+  // what the picked muscle is, and whether any exercise names it
+  App.muscleInfoHtml = function () {
+    const z = this._libUi.zone, k = z && z.muscle; if (!k) return "";
+    const m = window.BODY_MUSCLES[k], n = window.exercisesForMuscle(k).length;
+    return `
+      <div class="mus-info">
+        <strong>${this.esc(m[0])}</strong> <span class="anat">(${this.esc(m[1])})</span>
+        <p>${this.esc(m[2])}</p>
+        <p>${n ? `${n} exercise${n === 1 ? " uses" : "s use"} this. See the list below.` : "No exercise names this one yet, so the list below is for the whole area."}</p>
+        ${this.wantsRehab() ? `<p class="mus-fine">This is where you feel it, not what is causing it.</p>` : ""}
+      </div>`;
+  };
+
   App.renderLibrary = function () {
     const f = this._lib;
     const u = this._libUi = this._libUi || { areaOpen: false, filtersOpen: false, mapOn: false, view: "front", side: "", zone: null, moreEquip: false };
+    if (u.view !== "back") u.view = "front"; // Home can open the map before this screen has been set up
+    // an area picked from the written list also shows on the map
+    if (u.mapOn && f.region && !u.zone) {
+      const spots = this.bmRegionSpots(f.region), s = spots.find(([v, b]) => this.bmSpot(v, b, "").zone === f.region) || spots[0];
+      if (s) u.zone = this.bmSpot(s[0], s[1], this.bmHasSides(s[1]) && u.side !== "both" ? u.side : "");
+    }
     const list = this.searchExercises(this.filteredExercises(), f.q);
     const filterCount = (f.type ? 1 : 0) + (f.equip ? 1 : 0) + (f.level ? 1 : 0);
     const sel = this.libSelection();
@@ -123,6 +174,7 @@
     // removable chips for everything that is narrowing the list
     const chips = [];
     if (f.region) chips.push(["region", sel ? sel.label : this.region(f.region).name]);
+    if (f.muscle && !(sel && repeats(sel.label, f.muscle))) chips.push(["muscle", muscleName(f.muscle)]);
     if (f.type) chips.push(["type", this.typeMeta(f.type).name]);
     if (f.equip) chips.push(["equip", this.equip(f.equip).name]);
     if (f.level) chips.push(["level", LEVELS[f.level]]);
@@ -130,6 +182,20 @@
     const equipShown = u.moreEquip ? window.EQUIPMENT : window.EQUIPMENT.filter(q => COMMON_EQUIP.includes(q.id) || q.id === f.equip);
     const paired = f.region && PAIRED.includes(f.region);
     const front = u.view !== "back";
+    const flat = this.bodyMapFailed() || u.flatMap, close = u.mapOn && !flat && u.zone;
+    // left, right or both, for places that have sides
+    const sided = u.mapOn ? u.zone && this.bmHasSides(u.zone.base) : f.region && (paired || SPLIT.includes(f.region));
+    const middle = u.mapOn ? u.zone && this.bmIsSplit(u.zone.base) : SPLIT.includes(f.region);
+    const sideNow = u.mapOn && u.zone ? u.zone.side || "both" : u.side || (middle ? "both" : "");
+    const sidePick = !sided ? "" : `
+          <div class="lib-side">
+            <div class="lib-side-q">Which side?</div>
+            <div class="opt-grid three">
+              ${opt("side", "left", "Left", sideNow === "left")}
+              ${opt("side", "right", "Right", sideNow === "right")}
+              ${opt("side", "both", middle ? "Middle or both" : "Both", sideNow === "both")}
+            </div>
+          </div>`;
 
     const areaPanel = `
       <section class="lib-panel" aria-label="Find by body area">
@@ -140,33 +206,30 @@
           </label>
         </div>
         ${u.mapOn ? `
-          <div class="seg" role="tablist">
+          <div class="seg ${flat ? "" : "seg3"}" role="tablist">
             <button role="tab" class="${front ? "on" : ""}" aria-selected="${front}" data-view="front">Front</button>
+            ${flat ? "" : `<button role="tab" aria-selected="false" data-view="side">Side</button>`}
             <button role="tab" class="${!front ? "on" : ""}" aria-selected="${!front}" data-view="back">Back</button>
           </div>
-          <p class="lib-map-hint">${this.wantsRehab() ? "Tap an area to focus on. Left and right are separate." : "Tap an area to see exercises for it."}</p>
+          <p class="lib-map-hint">${close ? (this.bmSpotMuscles(u.zone).flat().length ? "Tap a muscle, or pick one below." : "Tap another spot, or go back to the whole body.") : this.wantsRehab() ? "Tap an area to focus on. Left and right are separate." : "Tap an area to see exercises for it."}</p>
           <div class="lib-map">
             <div class="lib-map-caps"><span>${front ? "Your right" : "Your left"}</span><span>${front ? "Your left" : "Your right"}</span></div>
-            ${this.bodyMapFailed() || u.flatMap ? this.bmSvg(u.view, u.zone ? u.zone.zone + "|" + u.zone.label : null) : `<div class="b3-stage b3-map" id="lib-map3d"><p class="b3-wait">Loading the body...</p></div>
-            <p class="b3-hint">Drag sideways to turn</p>`}
+            ${flat ? this.bmSvg(u.view, u.zone ? u.zone.zone + "|" + u.zone.label : null) : `<div class="b3-stage b3-map ${close ? "close" : ""}"><div class="b3-slot" id="lib-map3d"><p class="b3-wait">Loading the body...</p></div>
+              ${close ? `<button class="b3-whole" id="lib-whole">${this.icon("arrowLeft")}Whole body</button>` : ""}</div>
+            ${close ? "" : `<p class="b3-hint">Drag sideways to turn</p>`}`}
           </div>` : `
           <div class="opt-grid two">
             ${window.REGIONS.map(r => opt("region", r.id, this.esc(r.name), f.region === r.id)).join("")}
           </div>
-          ${paired ? `
-            <div class="lib-side">
-              <div class="lib-side-q">Which side?</div>
-              <div class="opt-grid three">
-                ${opt("side", "left", "Left", u.side === "left")}
-                ${opt("side", "right", "Right", u.side === "right")}
-                ${opt("side", "both", "Both", u.side === "both")}
-              </div>
-            </div>` : ""}`}
+          ${sidePick}`}
         ${sel ? `
           <div class="lib-sel">
-            <div class="lib-sel-text"><div class="lib-sel-k">Selected</div><div class="lib-sel-v">${this.esc(sel.label)}</div></div>
+            <div class="lib-sel-text"><div class="lib-sel-k">Selected</div><div class="lib-sel-v">${this.esc(sel.label)}</div>${u.zone && u.zone.muscle && !repeats(sel.label, u.zone.muscle) ? `<div class="lib-sel-m">${this.esc(muscleName(u.zone.muscle))}</div>` : ""}</div>
             ${this.wantsRehab() ? `<button class="lib-sel-btn" id="lib-log" ${sel.needSide ? "disabled" : ""}>${sel.needSide ? "Pick a side" : "Log how it feels"}</button>` : ""}
           </div>` : ""}
+        ${this.muscleInfoHtml()}
+        ${this.muscleListHtml()}
+        ${u.mapOn ? sidePick : ""}
         <button class="lib-relax" id="lib-relax">${this.icon("sparkle")}<span>Feeling tense? Try a calm-down exercise</span>${this.icon("chevR")}</button>
       </section>`;
 
@@ -219,6 +282,13 @@
     const scroll = document.getElementById("library-scroll");
     const $ = (sel) => scroll.querySelector(sel);
     const rerender = () => this.refresh();
+    // the one place that changes the picked spot, so the area and muscle filters always match it
+    const setSpot = z => { u.zone = z; f.region = z ? z.region : ""; f.muscle = (z && z.muscle) || ""; };
+    // after a pick, keep the body and the Selected bar on screen together
+    const showBody = () => {
+      const box = document.getElementById("library-scroll"), top = box.querySelector(u.mapOn ? ".lib-panel .seg" : ".lib-sel");
+      if (top) box.scrollTop += top.getBoundingClientRect().top - box.getBoundingClientRect().top - 12;
+    };
     $("#lib-create").onclick = () => this.openExerciseBuilder();
     const search = $("#lib-search");
     search.oninput = () => { f.q = search.value; this.renderLibraryListOnly(); };
@@ -226,61 +296,89 @@
     $("#lib-filter-toggle").onclick = () => { u.filtersOpen = !u.filtersOpen; rerender(); };
     scroll.querySelectorAll(".lib-chip").forEach(ch => ch.onclick = () => {
       const k = ch.dataset.k;
-      if (k === "region") { f.region = ""; u.side = ""; u.zone = null; }
+      if (k === "region") { setSpot(null); u.side = ""; }
+      else if (k === "muscle") { const r = f.region; setSpot(u.mapOn && u.zone ? Object.assign({}, u.zone, { muscle: "" }) : null); f.region = r; }
       else f[k] = k === "level" ? 0 : "";
       rerender();
     });
     scroll.querySelectorAll(".opt-btn").forEach(b => b.onclick = () => {
       const g = b.dataset.g, v = b.dataset.v;
-      if (g === "region") { f.region = f.region === v ? "" : v; u.side = ""; u.zone = null; }
-      else if (g === "side") { u.side = v; }
+      if (g === "region") { const r = f.region === v ? "" : v; setSpot(null); f.region = r; u.side = ""; }
+      else if (g === "side") {
+        u.side = v;
+        if (u.zone) setSpot(Object.assign(this.bmSpot(u.zone.view, u.zone.base, v === "both" || !this.bmHasSides(u.zone.base) ? "" : v), { muscle: u.zone.muscle }));
+      }
       else if (g === "level") f.level = Number(v);
       else f[g] = v;
       rerender();
     });
     const map = $("#lib-map");
-    if (map) map.onchange = () => { u.mapOn = map.checked; u.zone = null; u.flatMap = false; u.turnTo = true; rerender(); };
-    scroll.querySelectorAll(".seg button").forEach(b => b.onclick = () => { u.view = b.dataset.view; u.zone = null; u.turnTo = true; rerender(); });
+    if (map) map.onchange = () => { u.mapOn = map.checked; u.zone = null; f.muscle = ""; u.flatMap = false; u.turnTo = true; rerender(); };
+    scroll.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+      const v = b.dataset.view;
+      if (this._turnMap && !flat) { this._turnMap(v); return; } // 3D just turns, and keeps the picked spot
+      if (v === "side") return;
+      u.view = v; u.zone = null; f.muscle = ""; u.turnTo = true; rerender();
+    });
     scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onkeydown = (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); z.onclick(); }
     });
-    const pickZone = (d) => {
-      const same = u.zone && u.zone.zone === d.zone && u.zone.label === d.label;
-      if (same) { u.zone = null; f.region = ""; }
-      else {
-        u.zone = { region: d.region, zone: d.zone, label: d.label, muscles: d.muscles };
-        f.region = d.region;
-      }
-      rerender();
+    // z: a place from bmSpot. muscle: what was under the finger, if anything.
+    const pickSpot = (z, muscle) => {
+      const now = u.zone, mine = now ? this.bmSpotMuscles(now).flat() : [];
+      // already close up: a tap on one of this area's muscles picks it, and a second tap lets go
+      if (muscle && mine.includes(muscle) && (!now.side || !z.side || z.side === now.side)) setSpot(Object.assign({}, now, { muscle: now.muscle === muscle ? "" : muscle }));
+      else if (now && now.zone === z.zone && now.label === z.label) { if (muscle) return; setSpot(null); }
+      else setSpot(z);
+      rerender(); showBody();
     };
-    scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onclick = () => pickZone(z.dataset));
+    scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onclick = () => pickSpot(this.bmSpot(u.view, z.dataset.base, z.dataset.side)));
+    const refocus = sel => { const el = document.querySelector("#library-scroll " + sel); if (el) el.focus({ preventScroll: true }); };
+    scroll.querySelectorAll("[data-mus]").forEach(b => b.onclick = () => {
+      const k = b.dataset.mus;
+      if (u.mapOn) setSpot(Object.assign({}, u.zone, { muscle: k }));
+      else if (!k) { const r = f.region; setSpot(null); f.region = r; }
+      else {
+        // from the written list, the muscle decides the exact place. The area button stays as picked.
+        const r = f.region, [view, base] = b.dataset.spot.split("|");
+        setSpot(Object.assign(this.bmSpot(view, base, !this.bmHasSides(base) || u.side === "both" ? "" : u.side), { muscle: k }));
+        f.region = r;
+      }
+      rerender(); showBody(); refocus(`[data-mus="${k}"]`);
+    });
+    scroll.querySelectorAll("[data-near]").forEach(b => b.onclick = () => {
+      const [view, base] = b.dataset.near.split("|"), r = f.region;
+      setSpot(this.bmSpot(view, base, this.bmHasSides(base) && u.zone ? u.zone.side : ""));
+      if (!u.mapOn) f.region = r;
+      rerender(); showBody();
+    });
+    const whole = $("#lib-whole");
+    if (whole) whole.onclick = () => { setSpot(null); rerender(); };
+    this._turnMap = null;
     const map3d = $("#lib-map3d");
     if (map3d) {
       const caps = $(".lib-map-caps"), turnTo = u.turnTo;
       u.turnTo = false;
       this.mountBodyMap(map3d, {
         view: u.view, turnTo, hurt: this.bmHurtSet(),
-        sel: u.zone ? u.zone.zone + "|" + u.zone.label : sel && sel.zone,
-        onPick: pickZone,
+        spot: u.zone, onPick: pickSpot,
+        onReady: turn => { this._turnMap = turn; },
         // the side names and the Front and Back buttons follow the body as it turns
         onTurn: (v) => {
-          caps.style.visibility = v ? "" : "hidden";
-          if (v) { u.view = v; caps.children[0].textContent = v === "front" ? "Your right" : "Your left"; caps.children[1].textContent = v === "front" ? "Your left" : "Your right"; }
+          const flatOn = v === "front" || v === "back";
+          caps.style.visibility = flatOn && !u.zone ? "" : "hidden";
+          if (flatOn) { u.view = v; caps.children[0].textContent = v === "front" ? "Your right" : "Your left"; caps.children[1].textContent = v === "front" ? "Your left" : "Your right"; }
           scroll.querySelectorAll(".seg [data-view]").forEach(b => { const on = b.dataset.view === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
         },
         // no signal, or a phone that can't draw it: use the flat map
         onFail: () => { u.flatMap = true; rerender(); }
       });
     }
-    // a side picked from the list also lights up the matching spots on the map
-    if (!u.zone && sel && sel.zone) scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => {
-      if (z.dataset.zone === sel.zone) z.classList.add("sel");
-    });
     const log = $("#lib-log");
     if (log) log.onclick = () => {
       const s = this.libSelection();
       if (!s || s.needSide) return;
-      this.openRegionSheet(s.region, s.zone, s.label, s.muscles || "");
+      this.openRegionSheet(s.region, s.zone, s.label, s.muscles || "", s.muscle || "");
     };
     const relax = $("#lib-relax");
     if (relax) relax.onclick = () => this.openRelaxSheet();
