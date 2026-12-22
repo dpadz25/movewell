@@ -147,7 +147,8 @@
           <p class="lib-map-hint">${this.wantsRehab() ? "Tap an area to focus on. Left and right are separate." : "Tap an area to see exercises for it."}</p>
           <div class="lib-map">
             <div class="lib-map-caps"><span>${front ? "Your right" : "Your left"}</span><span>${front ? "Your left" : "Your right"}</span></div>
-            ${this.bmSvg(u.view, u.zone ? u.zone.zone + "|" + u.zone.label : null)}
+            ${this.bodyMapFailed() || u.flatMap ? this.bmSvg(u.view, u.zone ? u.zone.zone + "|" + u.zone.label : null) : `<div class="b3-stage b3-map" id="lib-map3d"><p class="b3-wait">Loading the body...</p></div>
+            <p class="b3-hint">Drag sideways to turn</p>`}
           </div>` : `
           <div class="opt-grid two">
             ${window.REGIONS.map(r => opt("region", r.id, this.esc(r.name), f.region === r.id)).join("")}
@@ -238,20 +239,39 @@
       rerender();
     });
     const map = $("#lib-map");
-    if (map) map.onchange = () => { u.mapOn = map.checked; u.zone = null; rerender(); };
-    scroll.querySelectorAll(".seg button").forEach(b => b.onclick = () => { u.view = b.dataset.view; u.zone = null; rerender(); });
+    if (map) map.onchange = () => { u.mapOn = map.checked; u.zone = null; u.flatMap = false; u.turnTo = true; rerender(); };
+    scroll.querySelectorAll(".seg button").forEach(b => b.onclick = () => { u.view = b.dataset.view; u.zone = null; u.turnTo = true; rerender(); });
     scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onkeydown = (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); z.onclick(); }
     });
-    scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onclick = () => {
-      const same = u.zone && u.zone.zone === z.dataset.zone && u.zone.label === z.dataset.label;
+    const pickZone = (d) => {
+      const same = u.zone && u.zone.zone === d.zone && u.zone.label === d.label;
       if (same) { u.zone = null; f.region = ""; }
       else {
-        u.zone = { region: z.dataset.region, zone: z.dataset.zone, label: z.dataset.label, muscles: z.dataset.muscles };
-        f.region = z.dataset.region;
+        u.zone = { region: d.region, zone: d.zone, label: d.label, muscles: d.muscles };
+        f.region = d.region;
       }
       rerender();
-    });
+    };
+    scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => z.onclick = () => pickZone(z.dataset));
+    const map3d = $("#lib-map3d");
+    if (map3d) {
+      const caps = $(".lib-map-caps"), turnTo = u.turnTo;
+      u.turnTo = false;
+      this.mountBodyMap(map3d, {
+        view: u.view, turnTo, hurt: this.bmHurtSet(),
+        sel: u.zone ? u.zone.zone + "|" + u.zone.label : sel && sel.zone,
+        onPick: pickZone,
+        // the side names and the Front and Back buttons follow the body as it turns
+        onTurn: (v) => {
+          caps.style.visibility = v ? "" : "hidden";
+          if (v) { u.view = v; caps.children[0].textContent = v === "front" ? "Your right" : "Your left"; caps.children[1].textContent = v === "front" ? "Your left" : "Your right"; }
+          scroll.querySelectorAll(".seg [data-view]").forEach(b => { const on = b.dataset.view === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+        },
+        // no signal, or a phone that can't draw it: use the flat map
+        onFail: () => { u.flatMap = true; rerender(); }
+      });
+    }
     // a side picked from the list also lights up the matching spots on the map
     if (!u.zone && sel && sel.zone) scroll.querySelectorAll(".lib-map .bm-zone").forEach(z => {
       if (z.dataset.zone === sel.zone) z.classList.add("sel");
@@ -386,6 +406,7 @@
       <div class="exd-gear">${this.esc(this.gearText(this.versionGear(ex, v)))}</div>
       <a class="video-link" href="${yt}" target="_blank" rel="noopener">${this.icon("video")} Watch a video</a>
       ${fold("how", "How to do it", howTo)}
+      ${this.musclesCardHtml(ex)}
       ${fold("about", "Tips and muscles", about)}
       ${fold("versions", "Other versions (" + (ex.variations || []).length + ")", versions)}
       ${opts.hideAdd ? "" : `<button class="btn big grad" id="exd-add">${this.icon("plus")} Add to a Routine</button>`}
@@ -396,6 +417,7 @@
         </div>` : ""}
     `);
     const body = document.getElementById("modal-body");
+    this.bindMusclesCard(body, ex);
     body.querySelectorAll(".exd-fold").forEach(d => d.ontoggle = () => { opts.open[d.dataset.fold] = d.open; });
     body.querySelectorAll(".exd-version").forEach(b => b.onclick = () =>
       this.openExerciseDetail(ex.id, { variant: Number(b.dataset.i), hideAdd: opts.hideAdd }));
